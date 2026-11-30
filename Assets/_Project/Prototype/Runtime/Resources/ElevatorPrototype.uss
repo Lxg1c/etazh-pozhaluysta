@@ -111,6 +111,7 @@
 .floor-button.called { border-left-color: #83cfc8; border-left-width: 5px; }
 .floor-button.destination { background-color: #55422e; border-right-color: #fac180; }
 .floor-button.selected { border-color: #b0e9e8; }
+.floor-button.queued { border-color: #6d9ec1; }
 .button-number {
     width: 38px;
     font-size: 23px;
@@ -377,6 +378,7 @@
 }
 .art-floor-button.destination .button-number { background-color: #ffb63c; }
 .art-floor-button.selected .button-number { border-color: #32eaf2; }
+.art-floor-button.queued .button-number { border-color: #6d9ec1; }
 .art-rider-portraits { flex-direction: row; align-items: center; }
 .art-rider-face {
     width: 24px;

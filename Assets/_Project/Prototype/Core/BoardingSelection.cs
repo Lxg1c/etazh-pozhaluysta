@@ -4,7 +4,7 @@ namespace Etazh.Prototype
 {
     internal static class BoardingSelection
     {
-        internal static IReadOnlyList<int> Choose(IReadOnlyList<PassengerCall> queue, int freeWeight, int freeSpace)
+        internal static IReadOnlyList<int> Choose(IReadOnlyList<PassengerCall> queue, int freeWeight, int freeSpace, int direction)
         {
             var selected = new List<int>();
             if (freeWeight == 0 || freeSpace == 0 || queue.Count == 0)
@@ -14,6 +14,8 @@ namespace Etazh.Prototype
             int totalSpace = 0;
             foreach (PassengerCall passenger in queue)
             {
+                if (!MatchesDirection(passenger, direction))
+                    continue;
                 totalWeight += passenger.WeightKg;
                 totalSpace += passenger.SpaceUnits;
             }
@@ -21,7 +23,8 @@ namespace Etazh.Prototype
             if (totalWeight <= freeWeight && totalSpace <= freeSpace)
             {
                 for (int index = 0; index < queue.Count; index++)
-                    selected.Add(index);
+                    if (MatchesDirection(queue[index], direction))
+                        selected.Add(index);
 
                 return selected;
             }
@@ -31,12 +34,13 @@ namespace Etazh.Prototype
             for (int index = queue.Count - 1; index >= 0; index--)
             {
                 PassengerCall passenger = queue[index];
+                bool eligible = MatchesDirection(passenger, direction);
                 for (int weight = 1; weight <= freeWeight; weight++)
                 {
                     for (int space = 1; space <= freeSpace; space++)
                     {
                         int count = best[index + 1, weight, space];
-                        if (passenger.WeightKg <= weight && passenger.SpaceUnits <= space)
+                        if (eligible && passenger.WeightKg <= weight && passenger.SpaceUnits <= space)
                         {
                             int withPassenger = 1 + best[index + 1, weight - passenger.WeightKg, space - passenger.SpaceUnits];
                             if (withPassenger > count)
@@ -51,7 +55,7 @@ namespace Etazh.Prototype
             for (int index = 0; index < queue.Count && best[index, freeWeight, freeSpace] > 0; index++)
             {
                 PassengerCall passenger = queue[index];
-                if (passenger.WeightKg > freeWeight || passenger.SpaceUnits > freeSpace)
+                if (!MatchesDirection(passenger, direction) || passenger.WeightKg > freeWeight || passenger.SpaceUnits > freeSpace)
                     continue;
 
                 int withPassenger = 1 + best[index + 1, freeWeight - passenger.WeightKg, freeSpace - passenger.SpaceUnits];
@@ -66,5 +70,8 @@ namespace Etazh.Prototype
 
             return selected;
         }
+
+        private static bool MatchesDirection(PassengerCall passenger, int direction)
+            => direction == 0 || (passenger.Destination - passenger.Origin) * direction > 0;
     }
 }

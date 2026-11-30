@@ -137,7 +137,7 @@ namespace Etazh.Prototype
 
         private void SelectFloor(int floor)
         {
-            if (_active && !_paused && _model.TrySelectFloor(floor))
+            if (_active && !_paused && _model.TrySelectFloor(floor, _elapsed / TickDuration))
             {
                 Refresh();
                 PositionPresentation();
@@ -150,7 +150,9 @@ namespace Etazh.Prototype
                 return;
 
             _paused = !_paused;
-            _view.SetPaused(_paused, _model.State == LiftState.Idle);
+            _view.SetPaused(_paused);
+            if (!_paused)
+                Refresh();
         }
 
         private void AdvanceTick()

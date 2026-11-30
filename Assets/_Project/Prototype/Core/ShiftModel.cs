@@ -19,6 +19,7 @@ namespace Etazh.Prototype
         private readonly List<(PassengerCall Passenger, int Tick, int Seat, int CabinCount)>[] _alighted =
             new List<(PassengerCall, int, int, int)>[ShiftRules.FloorCount];
         private readonly int[] _ridingTo = new int[ShiftRules.FloorCount];
+        private readonly bool[] _requestedStops = new bool[ShiftRules.FloorCount];
         private readonly int[] _lastDeparture = new int[ShiftRules.FloorCount];
         private readonly PassengerCall[] _departed = new PassengerCall[ShiftRules.FloorCount];
         private readonly (int Tick, int Boarded, int Delivered)[] _transfers =
@@ -27,6 +28,7 @@ namespace Etazh.Prototype
         private int _nextCall;
         private int _movementStart;
         private int _nextLiftEvent;
+        private int _routeEnd;
 
         public ShiftModel(IReadOnlyList<PassengerCall> schedule)
         {
@@ -49,6 +51,7 @@ namespace Etazh.Prototype
         public int Tick { get; private set; }
         public int CurrentFloor { get; private set; } = 1;
         public int TargetFloor { get; private set; } = 1;
+        public int Direction => _routeEnd == 0 ? 0 : Math.Sign(_routeEnd - CurrentFloor);
         public int Delivered { get; private set; }
         public int LeftByStairs { get; private set; }
         public int DeliveredPoints { get; private set; }
@@ -132,24 +135,65 @@ namespace Etazh.Prototype
                 : Math.Max(0, queue[index].PatienceDeadline - Tick);
         }
 
-        public bool TrySelectFloor(int floor)
+        public bool CanSelectFloor(int floor, double fractionalTick = 0)
         {
-            if (Finished || State != LiftState.Idle || floor < 1 || floor > ShiftRules.FloorCount)
+            if (Finished || floor < 1 || floor > ShiftRules.FloorCount)
                 return false;
 
-            TargetFloor = floor;
-            if (CurrentFloor == TargetFloor)
+            if (Direction == 0)
+                return State == LiftState.Idle || floor != CurrentFloor;
+
+            return IsAheadOnRoute(floor, LiftPosition(fractionalTick)) && !IsScheduledStop(floor);
+        }
+
+        public bool IsScheduledStop(int floor)
+        {
+            return IsAheadOnRoute(floor, LiftPosition(0)) &&
+                (_requestedStops[floor - 1] || RidingTo(floor) > 0);
+        }
+
+        public bool TrySelectFloor(int floor, double fractionalTick = 0)
+        {
+            if (!CanSelectFloor(floor, fractionalTick))
+                return false;
+
+            if (floor == CurrentFloor && State == LiftState.Idle)
             {
                 Arrive();
-            }
-            else
-            {
-                State = LiftState.Moving;
-                _movementStart = Tick;
-                _nextLiftEvent = Tick + Math.Abs(TargetFloor - CurrentFloor) * ShiftRules.TravelTicksPerFloor;
+                return true;
             }
 
+            if (Direction == 0)
+                _routeEnd = floor;
+            _requestedStops[floor - 1] = true;
+
+            if (State == LiftState.Idle)
+                BeginTravel();
+            else if (State == LiftState.Moving && (floor - TargetFloor) * Direction < 0)
+                SetTravelTarget(floor);
             return true;
+        }
+
+        private bool IsAheadOnRoute(int floor, double position)
+        {
+            int direction = Direction;
+            return (floor - position) * direction > 0 && (_routeEnd - floor) * direction >= 0;
+        }
+
+        private void BeginTravel()
+        {
+            State = LiftState.Moving;
+            _movementStart = Tick;
+            int floor = CurrentFloor + Direction;
+            while (!_requestedStops[floor - 1] && RidingTo(floor) == 0)
+                floor += Direction;
+            SetTravelTarget(floor);
+        }
+
+        private void SetTravelTarget(int floor)
+        {
+            TargetFloor = floor;
+            _nextLiftEvent = _movementStart + Math.Abs(floor - CurrentFloor) * ShiftRules.TravelTicksPerFloor;
         }
 
         public double LiftPosition(double fractionalTick)
@@ -185,6 +229,9 @@ namespace Etazh.Prototype
 
                 if (newCallHere)
                     TryBoardWhileStopped();
+
+                if (State == LiftState.Idle && Direction != 0)
+                    BeginTravel();
             }
 
             ExpireWaitingCalls();
@@ -209,6 +256,9 @@ namespace Etazh.Prototype
         private void Arrive()
         {
             CurrentFloor = TargetFloor;
+            _requestedStops[CurrentFloor - 1] = false;
+            if (CurrentFloor == _routeEnd)
+                _routeEnd = 0;
             int alighted = UnloadCurrentFloor();
             int boarded = BoardWaitingPassengers();
             RegisterTransfer(boarded, alighted);
@@ -247,7 +297,7 @@ namespace Etazh.Prototype
         {
             List<PassengerCall> queue = _waiting[CurrentFloor - 1];
             IReadOnlyList<int> selected = BoardingSelection.Choose(
-                queue, ShiftRules.MaximumWeightKg - WeightKg, ShiftRules.MaximumSpaceUnits - UsedSpace);
+                queue, ShiftRules.MaximumWeightKg - WeightKg, ShiftRules.MaximumSpaceUnits - UsedSpace, Direction);
 
             for (int index = selected.Count - 1; index >= 0; index--)
             {

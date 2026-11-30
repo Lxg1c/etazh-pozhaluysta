@@ -57,6 +57,33 @@ namespace Etazh.Prototype.Tests
         }
 
         [UnityTest]
+        public IEnumerator PopulatedRouteShowsIntermediateStopAndKeepsTheFinalStop()
+        {
+            yield return OpenScene();
+            VisualElement root = UnityEngine.Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
+            Button destination = root.Q<Button>("select-5");
+            Button intermediate = root.Q<Button>("select-3");
+            Label status = root.Q<Label>("lift-status");
+
+            Submit(root.Q<Button>("start-shift"));
+            Submit(destination);
+            Submit(intermediate);
+            Assert.That(intermediate.ClassListContains("selected"), Is.True);
+            Assert.That(destination.ClassListContains("queued"), Is.True);
+            Assert.That(status.text, Is.EqualTo("Маршрут 3 → 5"));
+
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (status.text != "Двери открыты · далее 5" && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(status.text, Is.EqualTo("Двери открыты · далее 5"));
+
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (!destination.ClassListContains("selected") && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(destination.ClassListContains("selected"), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator KeyboardSelectsSameStopAsItsPanelButton()
         {
             InputSettings settings = InputSystem.settings;

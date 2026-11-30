@@ -25,7 +25,7 @@ namespace Etazh.Prototype.Tests
 
             Advance(shift, ShiftRules.StopTicks);
             Assert.That(shift.TrySelectFloor(5), Is.True);
-            Assert.That(shift.TrySelectFloor(2), Is.False);
+            Assert.That(shift.TrySelectFloor(1), Is.False);
             Advance(shift, 4 * ShiftRules.TravelTicksPerFloor);
             Assert.That(shift.Delivered, Is.EqualTo(1));
             Assert.That(shift.Score, Is.EqualTo(10));
@@ -35,6 +35,88 @@ namespace Etazh.Prototype.Tests
             Advance(shift, ShiftRules.StopTicks);
             Assert.That(shift.TrySelectFloor(5), Is.True);
             Assert.That(shift.Score, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void InsertsMultipleStopsAheadWithoutJumpingOrRepeatingThem()
+        {
+            var shift = new ShiftModel(System.Array.Empty<PassengerCall>());
+            Assert.That(shift.TrySelectFloor(5), Is.True);
+            Advance(shift, 6);
+            double position = shift.LiftPosition(0.5);
+
+            Assert.That(shift.TrySelectFloor(4, 0.5), Is.True);
+            Assert.That(shift.TrySelectFloor(3, 0.5), Is.True);
+            Assert.That(shift.TrySelectFloor(3, 0.5), Is.False);
+            Assert.That(shift.LiftPosition(0.5), Is.EqualTo(position).Within(0.000001));
+
+            Advance(shift, 2 * ShiftRules.TravelTicksPerFloor - 6);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(3));
+            Assert.That(shift.State, Is.EqualTo(LiftState.DoorsOpen));
+            Assert.That(shift.IsScheduledStop(5), Is.True);
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(4));
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void TakesDownwardStopsInOrderAndRejectsAnAlreadyPassedFloor()
+        {
+            var shift = new ShiftModel(System.Array.Empty<PassengerCall>());
+            Assert.That(shift.TrySelectFloor(5), Is.True);
+            Advance(shift, 4 * ShiftRules.TravelTicksPerFloor + ShiftRules.StopTicks);
+            Assert.That(shift.TrySelectFloor(1), Is.True);
+            Advance(shift, ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.TrySelectFloor(4, 0.5), Is.False);
+            Assert.That(shift.TrySelectFloor(2), Is.True);
+            Assert.That(shift.TrySelectFloor(3), Is.True);
+
+            Advance(shift, ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(3));
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(2));
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BoardsAlongTheRouteAndAutomaticallyServesDestinationsAhead()
+        {
+            var shift = new ShiftModel(new PassengerCall[]
+            {
+                new(0, 3, 2),
+                new(0, 3, 4)
+            });
+            Assert.That(shift.TrySelectFloor(5), Is.True);
+            Assert.That(shift.TrySelectFloor(3), Is.True);
+            Advance(shift, 2 * ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.RidingTo(4), Is.EqualTo(1));
+            Assert.That(shift.WaitingAt(3), Is.EqualTo(1));
+            Assert.That(shift.WaitingPassengerAt(3, 0).Destination, Is.EqualTo(2));
+            Assert.That(shift.IsScheduledStop(4), Is.True);
+            Assert.That(shift.IsScheduledStop(2), Is.False);
+
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(4));
+            Assert.That(shift.Delivered, Is.EqualTo(1));
+            Assert.That(shift.Score, Is.EqualTo(10));
+            Advance(shift, ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor);
+            Assert.That(shift.CurrentFloor, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void AcceptsTheNextTripDuringDoorHoldAndStartsAfterClosing()
+        {
+            var shift = new ShiftModel(new PassengerCall[] { new(0, 1, 3) });
+            Assert.That(shift.State, Is.EqualTo(LiftState.DoorsOpen));
+            Assert.That(shift.TrySelectFloor(5), Is.True);
+            Assert.That(shift.IsScheduledStop(3), Is.True);
+            Advance(shift, ShiftRules.StopTicks - 1);
+            Assert.That(shift.State, Is.EqualTo(LiftState.DoorsOpen));
+            Advance(shift, 1);
+            Assert.That(shift.State, Is.EqualTo(LiftState.Moving));
+            Assert.That(shift.TargetFloor, Is.EqualTo(3));
         }
 
         [Test]

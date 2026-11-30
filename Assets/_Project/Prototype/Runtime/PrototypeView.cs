@@ -8,7 +8,7 @@ namespace Etazh.Prototype
 {
     internal sealed class PrototypeView
     {
-        private const string ControlsHint = "Остановки выбираются мышью или клавишами 1–5.";
+        private const string ControlsHint = "Выбери этаж мышью или клавишами 1–5. По пути можно добавить остановки.";
         private const int EventHintTailTicks = 6 * ShiftRules.TicksPerSecond;
 
         private readonly bool _artMode;
@@ -268,15 +268,16 @@ namespace Etazh.Prototype
                 .ToArray();
         }
 
-        public void SetPaused(bool paused, bool canSelectFloor)
+        public void SetPaused(bool paused)
         {
             _pauseOverlay.style.display = paused ? DisplayStyle.Flex : DisplayStyle.None;
             _pause.SetEnabled(!paused);
-            foreach (Button button in _buttons)
-                button.SetEnabled(!paused && canSelectFloor);
-
             if (paused)
+            {
+                foreach (Button button in _buttons)
+                    button.SetEnabled(false);
                 _pauseVolume.Refresh();
+            }
             Button focus = paused ? _resume : _pause;
             focus.schedule.Execute(() => focus.Focus());
         }
@@ -284,7 +285,7 @@ namespace Etazh.Prototype
         public void ShowIntro()
         {
             _overlayTitle.text = "Первая смена";
-            _overlayBody.text = "Выбирай остановку мышью или клавишами 1–5.\nЭтаж назначения зажжётся после посадки.\nВыбирай этаж с учётом веса, места и награды.\nКабина берёт максимум людей, которые помещаются.";
+            _overlayBody.text = "Выбирай этаж мышью или клавишами 1–5.\nДобавляй попутные остановки во время поездки.\nСтрелка рядом с пассажиром показывает, куда он едет.\nЛифт высаживает пассажиров на этажах по пути.";
             _start.text = "Начать смену";
             _overlay.style.display = DisplayStyle.Flex;
         }
@@ -515,12 +516,13 @@ namespace Etazh.Prototype
             if (_artMode)
                 _stairs[index].style.display = leaving ? DisplayStyle.Flex : DisplayStyle.None;
 
-            bool selected = active && model.State != LiftState.Idle && model.TargetFloor == floor;
+            bool selected = active && model.State == LiftState.Moving && model.TargetFloor == floor;
             Button button = _buttons[index];
-            button.SetEnabled(active && model.State == LiftState.Idle);
+            button.SetEnabled(active && model.CanSelectFloor(floor));
             button.EnableInClassList("called", waiting > 0);
             button.EnableInClassList("destination", riding > 0);
             button.EnableInClassList("selected", selected);
+            button.EnableInClassList("queued", active && !selected && model.IsScheduledStop(floor));
             if (_artMode)
             {
                 RefreshRiderPortraits(model, floor);
@@ -604,7 +606,8 @@ namespace Etazh.Prototype
                     PassengerKind.Courier => "Курьер · ",
                     _ => ""
                 };
-                card.Load.text = $"{eventLabel}{passenger.WeightKg} кг · {passenger.SpaceUnits} м.";
+                string direction = passenger.Destination > passenger.Origin ? "↑" : "↓";
+                card.Load.text = $"{direction} {eventLabel}{passenger.WeightKg} кг · {passenger.SpaceUnits} м.";
                 card.Reward.text = $"+{passenger.Reward} очк.";
                 card.Reward.style.display = DisplayStyle.Flex;
                 if (card.Patience != null)
@@ -682,6 +685,19 @@ namespace Etazh.Prototype
         {
             if (!active)
                 return "Лифт остановлен";
+            if (model.Direction != 0)
+            {
+                string route = "";
+                for (int floor = model.CurrentFloor + model.Direction; floor >= 1 && floor <= ShiftRules.FloorCount; floor += model.Direction)
+                {
+                    if (model.IsScheduledStop(floor))
+                        route += route.Length == 0 ? floor.ToString() : $" → {floor}";
+                }
+                if (model.State == LiftState.DoorsOpen)
+                    return $"Двери открыты · далее {route}";
+                if (route.Contains('→'))
+                    return $"Маршрут {route}";
+            }
             if (model.State == LiftState.Moving)
                 return $"Едет на {model.TargetFloor}-й этаж";
             if (model.State == LiftState.DoorsOpen)
