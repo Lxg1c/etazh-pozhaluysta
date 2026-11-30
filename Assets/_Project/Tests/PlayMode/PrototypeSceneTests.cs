@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -64,6 +65,9 @@ namespace Etazh.Prototype.Tests
             Button destination = root.Q<Button>("select-5");
             Button intermediate = root.Q<Button>("select-3");
             Label status = root.Q<Label>("lift-status");
+            Font font = root.Q(className: "screen").style.unityFontDefinition.value.font;
+            Assert.That(font.HasCharacter('Ж'), Is.True);
+            Assert.That(font.HasCharacter('→'), Is.True);
 
             Submit(root.Q<Button>("start-shift"));
             Submit(destination);
@@ -81,6 +85,53 @@ namespace Etazh.Prototype.Tests
             while (!destination.ClassListContains("selected") && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.That(destination.ClassListContains("selected"), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CrowdedArtHudKeepsPassengerCardsInsideTheirFloorRow()
+        {
+            yield return OpenScene("ElevatorGame");
+            VisualElement root = UnityEngine.Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
+            Submit(root.Q<Button>("main-menu-start"));
+            var model = new ShiftModel(new PassengerCall[]
+            {
+                new(0, 1, 4),
+                new(0, 4, 1, 50, 1, PassengerKind.PartyGuest),
+                new(0, 4, 1, 150, 2),
+                new(0, 4, 2, 100, 1),
+                new(0, 4, 5, 150, 2),
+                new(0, 4, 2),
+                new(0, 4, 3)
+            });
+            var controller = UnityEngine.Object.FindFirstObjectByType<PrototypeController>();
+            typeof(PrototypeController).GetField("_model", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(controller, model);
+            VisualElement hud = root.Q(className: "art-screen");
+            hud.style.width = 900;
+            hud.style.height = 506;
+
+            Label queue = root.Q<Label>("waiting-4");
+            VisualElement cards = root.Q("waiting-people-4");
+            float deadline = Time.realtimeSinceStartup + 2f;
+            while ((queue.text != "Ждут 6" || cards.worldBound.width <= 0) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return null;
+
+            Assert.That(queue.text, Is.EqualTo("Ждут 6"));
+            Assert.That(cards.childCount, Is.EqualTo(4));
+            Rect row = root.Q<Button>("select-4").worldBound;
+            for (int index = 0; index < cards.childCount; index++)
+            {
+                Rect card = cards[index].worldBound;
+                Assert.That(card.width, Is.GreaterThan(0));
+                Assert.That(card.height, Is.GreaterThan(0));
+                Assert.That(card.xMin, Is.GreaterThanOrEqualTo(row.xMin));
+                Assert.That(card.xMax, Is.LessThanOrEqualTo(row.xMax));
+                Assert.That(card.yMin, Is.GreaterThanOrEqualTo(row.yMin));
+                Assert.That(card.yMax, Is.LessThanOrEqualTo(row.yMax));
+                for (int previous = 0; previous < index; previous++)
+                    Assert.That(card.Overlaps(cards[previous].worldBound), Is.False);
+            }
         }
 
         [UnityTest]
@@ -115,9 +166,9 @@ namespace Etazh.Prototype.Tests
             }
         }
 
-        private static IEnumerator OpenScene()
+        private static IEnumerator OpenScene(string name = "ElevatorPrototype")
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("ElevatorPrototype");
+            AsyncOperation load = SceneManager.LoadSceneAsync(name);
             Assert.That(load, Is.Not.Null);
             yield return load;
             yield return null;

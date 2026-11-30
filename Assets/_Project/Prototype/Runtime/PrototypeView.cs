@@ -79,6 +79,7 @@ namespace Etazh.Prototype
             _artMode = artwork != null || scenePreview;
             _portrait = portrait;
             root.styleSheets.Add(Resources.Load<StyleSheet>("ElevatorPrototype"));
+            root.style.unityFontDefinition = FontDefinition.FromFont(Resources.Load<Font>("Fonts/LiberationSans"));
             root.AddToClassList("screen");
             if (_artMode)
             {
@@ -426,13 +427,14 @@ namespace Etazh.Prototype
             detail.pickingMode = PickingMode.Ignore;
             _riderPortraits[index] = AddBox(detail, "art-rider-portraits");
             _riderPortraits[index].name = $"riders-{floor}";
-            _eventNotices[index] = AddLabel(detail, "", "floor-event");
-            _eventNotices[index].name = $"floor-event-{floor}";
             var header = AddBox(detail, "waiting-header");
             _queue[index] = AddLabel(header, "", "queue");
             _queue[index].name = $"waiting-{floor}";
             _transfers[index] = AddLabel(header, "", "transfer");
-            _stairs[index] = AddLabel(detail, "", "stair-label");
+            var notices = AddBox(detail, "floor-notices");
+            _eventNotices[index] = AddLabel(notices, "", "floor-event");
+            _eventNotices[index].name = $"floor-event-{floor}";
+            _stairs[index] = AddLabel(notices, "", "stair-label");
             _waitingPeople[index] = AddBox(detail, "waiting-people");
             _waitingPeople[index].name = $"waiting-people-{floor}";
         }
@@ -497,6 +499,8 @@ namespace Etazh.Prototype
             RefreshWaitingCards(model, floor, waiting);
             var transfer = model.TransferAt(floor);
             bool recentTransfer = transfer.Tick >= 0 && model.Tick - transfer.Tick < 18;
+            if (_artMode)
+                _transfers[index].style.display = recentTransfer ? DisplayStyle.Flex : DisplayStyle.None;
             int reward = 0;
             if (recentTransfer && transfer.Delivered > 0)
             {
@@ -588,7 +592,7 @@ namespace Etazh.Prototype
             Span<int> indices = stackalloc int[ElevatorArtwork.MaxVisibleInQueue];
             int shown = _artMode ? ElevatorArtwork.GetVisibleWaitingIndices(model, floor, indices) : count;
             int overflow = count - shown;
-            int labels = shown + (overflow > 0 ? 1 : 0);
+            int labels = shown + (!_artMode && overflow > 0 ? 1 : 0);
             while (cards.childCount > labels)
                 cards.RemoveAt(cards.childCount - 1);
             while (cards.childCount < labels)
@@ -607,8 +611,14 @@ namespace Etazh.Prototype
                     _ => ""
                 };
                 string direction = passenger.Destination > passenger.Origin ? "↑" : "↓";
-                card.Load.text = $"{direction} {eventLabel}{passenger.WeightKg} кг · {passenger.SpaceUnits} м.";
-                card.Reward.text = $"+{passenger.Reward} очк.";
+                string fullLoad = $"{direction} {eventLabel}{passenger.WeightKg} кг · {passenger.SpaceUnits} м.";
+                card.Load.text = _artMode ? $"{direction} {passenger.WeightKg}кг · {passenger.SpaceUnits}м." : fullLoad;
+                card.Reward.text = _artMode ? $"+{passenger.Reward}" : $"+{passenger.Reward} очк.";
+                if (_artMode)
+                {
+                    card.EnableInClassList("event-passenger", passenger.Kind != PassengerKind.Resident);
+                    card.tooltip = $"{fullLoad} · +{passenger.Reward} очков";
+                }
                 card.Reward.style.display = DisplayStyle.Flex;
                 if (card.Patience != null)
                 {
@@ -618,7 +628,7 @@ namespace Etazh.Prototype
                     card.Patience.EnableInClassList("warning", remaining <= 0.5f);
                 }
             }
-            if (overflow > 0)
+            if (!_artMode && overflow > 0)
             {
                 var extra = (WaitingCard)cards[shown];
                 extra.Load.text = $"+{overflow} в очереди";

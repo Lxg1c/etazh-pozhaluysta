@@ -354,6 +354,7 @@
 }
 .art-floor-button {
     min-height: 0;
+    overflow: hidden;
     padding: 0 4px;
     margin: 0 0 4px;
     background-color: #0a2a3a;
@@ -379,21 +380,53 @@
 .art-floor-button.destination .button-number { background-color: #ffb63c; }
 .art-floor-button.selected .button-number { border-color: #32eaf2; }
 .art-floor-button.queued .button-number { border-color: #6d9ec1; }
-.art-rider-portraits { flex-direction: row; align-items: center; }
+.art-rider-portraits { flex-direction: row; align-items: center; flex-shrink: 0; }
 .art-rider-face {
-    width: 24px;
-    height: 21px;
+    width: 21px;
+    height: 18px;
     flex-shrink: 0;
     margin-right: 3px;
 }
 .art-floor-button-last { margin-bottom: 0; }
-.art-floor-info { flex-grow: 1; min-width: 0; justify-content: center; }
+.art-floor-info {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    justify-content: center;
+    overflow: hidden;
+}
+.art-floor-info .waiting-header, .art-floor-info .floor-notices {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+}
 .art-floor-info .queue { font-size: 13px; }
-.art-floor-info .floor-event { font-size: 11px; }
-.art-floor-info .transfer { font-size: 12px; margin-left: 6px; margin-right: 0; }
-.art-floor-info .stair-label { font-size: 10px; margin-left: 0; }
-.art-floor-info .waiting-people { justify-content: flex-start; }
+.art-floor-info .floor-event { font-size: 11px; margin: 0 5px 0 0; }
+.art-floor-info .transfer { font-size: 11px; margin: 0 0 0 5px; }
+.art-floor-info .stair-label { font-size: 10px; margin: 0; }
+.art-floor-info .floor-event, .art-floor-info .transfer, .art-floor-info .stair-label, .art-floor-info .passenger-load {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.art-floor-info .waiting-people { justify-content: flex-start; min-height: 0; overflow: hidden; }
+.art-floor-info .passenger-card {
+    flex-basis: 48%;
+    flex-shrink: 0;
+    min-width: 0;
+    margin: 1px 2px 0 0;
+    padding: 0 4px;
+}
+.art-floor-info .passenger-details { justify-content: space-between; }
+.art-floor-info .event-passenger { background-color: #55422e; }
 .art-floor-info .passenger-load, .art-floor-info .passenger-reward { font-size: 10px; }
+.art-floor-info .passenger-reward { flex-shrink: 0; margin-left: 2px; }
 .art-capacity {
     flex-direction: row;
     width: 32%;

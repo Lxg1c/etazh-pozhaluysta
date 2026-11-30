@@ -68,7 +68,9 @@ namespace Etazh.Prototype
             canvas.Add(_main);
             _start = AddButton(_main, "НАЧАТЬ СМЕНУ", "main-menu-start", start);
             _settingsButton = AddButton(_main, "НАСТРОЙКИ", "main-menu-settings", ShowSettings);
+#if !UNITY_WEBGL
             AddButton(_main, "ВЫХОД", "main-menu-quit", quit);
+#endif
 
             _settings = new VisualElement { name = "main-menu-options" };
             _settings.AddToClassList("main-menu-actions");

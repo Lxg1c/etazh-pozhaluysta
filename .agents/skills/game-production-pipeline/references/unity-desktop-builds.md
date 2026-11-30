@@ -15,3 +15,10 @@ On Windows, add `Mac Build Support (Mono)` for that exact editor version. Use th
 ## Publish the verified archives
 
 Use a GitHub release draft to upload both ZIPs before publishing. Match the tag to the built revision, check asset state, size, and SHA-256 against local files, then verify both download links as an unauthenticated viewer for a public release. Describe the tested platforms and macOS signing or runtime status in the release notes.
+
+## WebGL and GitHub Pages
+
+- Build WebGL from the release revision. On Pages, use Unity's Gzip compression with decompression fallback and relative asset URLs. Include `.nojekyll` at the site root. Publish the generated files to `gh-pages` and keep the source on `main`.
+- Use a revision-based name for each generated loader, framework, data and WebAssembly file. Update the references in `index.html` and verify that the public page and its assets correspond to the same revision.
+- Check Cyrillic labels and arrows in the published build. Assign a bundled font with these glyphs to the HUD root and keep the pixel display font on the headings. Include the bundled font's license in the distribution.
+- Exercise a real route in the browser. Confirm a pop-up or label via the rendered canvas, including the right floor panel when several people are waiting.
