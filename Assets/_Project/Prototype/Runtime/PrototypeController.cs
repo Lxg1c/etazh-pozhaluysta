@@ -122,6 +122,12 @@ namespace Etazh.Prototype
 
         private void ShowMainMenu()
         {
+            _active = false;
+            if (_paused)
+            {
+                _paused = false;
+                _view.SetPaused(false);
+            }
             _hudRoot.style.display = DisplayStyle.None;
             _mainMenu.Show();
         }
@@ -146,7 +152,7 @@ namespace Etazh.Prototype
 
         private void TogglePause()
         {
-            if (!_active)
+            if (!_active || (_paused && _view.CancelReturnToMenu()))
                 return;
 
             _paused = !_paused;

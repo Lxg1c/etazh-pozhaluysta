@@ -47,6 +47,10 @@ namespace Etazh.Prototype
         private readonly Button _pause;
         private readonly Button _resume;
         private readonly VisualElement _pauseOverlay;
+        private readonly VisualElement _pauseActions;
+        private readonly VisualElement _returnConfirmation;
+        private readonly Button _cancelReturn;
+        private readonly Button _requestReturn;
         private readonly VolumeControl _pauseVolume;
         private readonly Label[] _queue = new Label[ShiftRules.FloorCount];
         private readonly Label[] _stairs = new Label[ShiftRules.FloorCount];
@@ -239,13 +243,38 @@ namespace Etazh.Prototype
             _pauseOverlay.style.display = DisplayStyle.None;
             VisualElement pauseCard = AddBox(_pauseOverlay, "card");
             pauseCard.AddToClassList("pause-card");
-            AddLabel(pauseCard, "ПАУЗА", "pause-title");
+            _pauseActions = new VisualElement();
+            pauseCard.Add(_pauseActions);
+            AddLabel(_pauseActions, "ПАУЗА", "pause-title");
             _pauseVolume = new VolumeControl("pause-volume");
-            pauseCard.Add(_pauseVolume);
+            _pauseActions.Add(_pauseVolume);
             _resume = new Button(togglePause) { name = "resume-shift", text = "Продолжить" };
             _resume.AddToClassList("pause-button");
             _resume.AddToClassList("pause-resume");
-            pauseCard.Add(_resume);
+            _pauseActions.Add(_resume);
+            if (returnToMenu != null)
+            {
+                _requestReturn = new Button(() => SetReturnConfirmation(true)) { name = "pause-return-to-menu", text = "Главное меню" };
+                _requestReturn.AddToClassList("pause-button");
+                _requestReturn.AddToClassList("pause-resume");
+                _requestReturn.AddToClassList("return-to-menu");
+                _pauseActions.Add(_requestReturn);
+
+                _returnConfirmation = new VisualElement { name = "confirm-return-panel" };
+                _returnConfirmation.style.display = DisplayStyle.None;
+                pauseCard.Add(_returnConfirmation);
+                AddLabel(_returnConfirmation, "Выйти в главное меню?", "pause-title");
+                AddLabel(_returnConfirmation, "Текущая смена будет сброшена.", "card-body");
+                _cancelReturn = new Button(() => SetReturnConfirmation(false)) { name = "cancel-return-to-menu", text = "Остаться" };
+                _cancelReturn.AddToClassList("pause-button");
+                _cancelReturn.AddToClassList("pause-resume");
+                _returnConfirmation.Add(_cancelReturn);
+                var confirm = new Button(returnToMenu) { name = "confirm-return-to-menu", text = "Выйти в меню" };
+                confirm.AddToClassList("pause-button");
+                confirm.AddToClassList("pause-resume");
+                confirm.AddToClassList("return-to-menu");
+                _returnConfirmation.Add(confirm);
+            }
         }
 
         public void PrepareShiftHints(IReadOnlyList<PassengerCall> schedule)
@@ -275,11 +304,33 @@ namespace Etazh.Prototype
             _pause.SetEnabled(!paused);
             if (paused)
             {
+                if (_returnConfirmation != null)
+                {
+                    _returnConfirmation.style.display = DisplayStyle.None;
+                    _pauseActions.style.display = DisplayStyle.Flex;
+                }
                 foreach (Button button in _buttons)
                     button.SetEnabled(false);
                 _pauseVolume.Refresh();
             }
             Button focus = paused ? _resume : _pause;
+            focus.schedule.Execute(() => focus.Focus());
+        }
+
+        public bool CancelReturnToMenu()
+        {
+            if (_returnConfirmation == null || _returnConfirmation.style.display != DisplayStyle.Flex)
+                return false;
+
+            SetReturnConfirmation(false);
+            return true;
+        }
+
+        private void SetReturnConfirmation(bool visible)
+        {
+            _returnConfirmation.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            _pauseActions.style.display = visible ? DisplayStyle.None : DisplayStyle.Flex;
+            Button focus = visible ? _cancelReturn : _requestReturn;
             focus.schedule.Execute(() => focus.Focus());
         }
 

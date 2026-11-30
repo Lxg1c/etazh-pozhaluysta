@@ -135,6 +135,54 @@ namespace Etazh.Prototype.Tests
         }
 
         [UnityTest]
+        public IEnumerator PauseCanCancelExitOrReturnToMenuAndStartFresh()
+        {
+            yield return OpenScene("ElevatorGame");
+            VisualElement root = UnityEngine.Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
+            VisualElement menu = root.Q("main-menu");
+            VisualElement pause = root.Q("shift-pause");
+            VisualElement confirmation = root.Q("confirm-return-panel");
+            Button start = root.Q<Button>("main-menu-start");
+            Button openPause = root.Q<Button>("pause-shift");
+            Button requestReturn = root.Q<Button>("pause-return-to-menu");
+            Button fifthFloor = root.Q<Button>("select-5");
+            Button thirdFloor = root.Q<Button>("select-3");
+
+            Submit(start);
+            Submit(fifthFloor);
+            Submit(openPause);
+            Submit(requestReturn);
+            Assert.That(confirmation.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Submit(root.Q<Button>("cancel-return-to-menu"));
+            Assert.That(confirmation.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(pause.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(menu.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(fifthFloor.ClassListContains("selected"), Is.True);
+            Assert.That(thirdFloor.enabledInHierarchy, Is.False);
+            Submit(root.Q<Button>("resume-shift"));
+            Assert.That(pause.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(thirdFloor.enabledInHierarchy, Is.True);
+
+            Submit(openPause);
+            Submit(requestReturn);
+            Submit(root.Q<Button>("confirm-return-to-menu"));
+            Assert.That(menu.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(pause.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(root.Q(className: "art-screen").style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            Submit(start);
+            Assert.That(menu.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Label clock = root.Q<Label>("clock");
+            Assert.That(clock.text, Is.EqualTo("05:00"));
+            Assert.That(root.Q<Label>("capacity-space").text, Is.EqualTo("МЕСТО 0 / 4"));
+            Assert.That(fifthFloor.ClassListContains("selected"), Is.False);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (clock.text == "05:00" && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(clock.text, Does.StartWith("04:"));
+        }
+
+        [UnityTest]
         public IEnumerator KeyboardSelectsSameStopAsItsPanelButton()
         {
             InputSettings settings = InputSystem.settings;
