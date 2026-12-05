@@ -39,7 +39,9 @@ namespace Etazh.Prototype
         private (int From, int Until, string Text)[] _eventHints = Array.Empty<(int, int, string)>();
         private readonly VisualElement _shiftProgress;
         private readonly VisualElement _cabin;
-        private readonly Label _artLiftMarker;
+        private readonly VisualElement _artLiftMarker;
+        private readonly Label _artLiftDirection;
+        private readonly VisualElement _artLandingLight;
         private readonly VisualElement _overlay;
         private readonly Label _overlayTitle;
         private readonly Label _overlayBody;
@@ -171,11 +173,17 @@ namespace Etazh.Prototype
                 header.Add(_satisfactionMeter);
                 var board = CreateArtBoard(stage, artwork, header, _satisfactionMeter);
                 controls = board.Rail;
-                _artLiftMarker = AddLabel(board.Picture, "", "art-lift-marker");
+                _artLiftMarker = AddBox(board.Shaft, "art-lift-marker");
                 _artLiftMarker.name = "art-lift-marker";
                 _artLiftMarker.pickingMode = PickingMode.Ignore;
-                if (scenePreview)
-                    _artLiftMarker.style.display = DisplayStyle.None;
+                _artLiftMarker.style.backgroundImage = Resources.Load<Texture2D>("Hud/position-cabin");
+                _artLiftDirection = AddLabel(_artLiftMarker, "", "art-lift-direction");
+                _artLiftDirection.name = "art-lift-direction";
+                _artLiftDirection.pickingMode = PickingMode.Ignore;
+                _artLandingLight = AddBox(board.Shaft, "art-landing-light");
+                _artLandingLight.name = "art-landing-light";
+                _artLandingLight.pickingMode = PickingMode.Ignore;
+                PositionCabin(1);
             }
             else
             {
@@ -411,9 +419,11 @@ namespace Etazh.Prototype
                 return;
             }
 
-            _artLiftMarker.style.top = Length.Percent((22f + (ShiftRules.FloorCount - (float)floor) * 45f) / 223f * 100f);
-            _artLiftMarker.EnableInClassList("parked", !moving);
-            _artLiftMarker.text = moving ? (goingUp ? "▲" : "▼") : "";
+            Length position = Length.Percent((22f + (ShiftRules.FloorCount - (float)floor) * 45f) / 223f * 100f);
+            _artLiftMarker.style.top = position;
+            _artLiftDirection.text = moving ? (goingUp ? "▲" : "▼") : "";
+            _artLandingLight.style.top = position;
+            _artLandingLight.style.display = moving ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void UpdateSatisfaction(int value)
@@ -436,7 +446,7 @@ namespace Etazh.Prototype
             _lastSatisfaction = value;
         }
 
-        private static (VisualElement Picture, VisualElement Rail) CreateArtBoard(
+        private static (VisualElement Shaft, VisualElement Rail) CreateArtBoard(
             VisualElement stage, RenderTexture artwork, VisualElement header, VisualElement satisfaction)
         {
             VisualElement board = AddBox(stage, "art-board");
@@ -444,9 +454,14 @@ namespace Etazh.Prototype
             VisualElement picture = AddBox(board, "art-viewport");
             picture.name = "art-viewport";
             picture.pickingMode = PickingMode.Ignore;
+            VisualElement shaft = AddBox(board, "art-position-shaft");
+            shaft.name = "art-position-shaft";
+            shaft.pickingMode = PickingMode.Ignore;
+            Texture2D shaftTexture = Resources.Load<Texture2D>("Hud/position-shaft");
+            shaft.style.backgroundImage = shaftTexture;
             VisualElement controls = AddBox(board, "art-controls");
             if (artwork == null)
-                return (picture, controls);
+                return (shaft, controls);
 
             picture.style.backgroundImage = Background.FromRenderTexture(artwork);
             float ratio = (float)artwork.width / artwork.height;
@@ -454,18 +469,21 @@ namespace Etazh.Prototype
             {
                 Rect area = evt.newRect;
                 const float gap = 8;
-                float railWidth = Mathf.Clamp(area.width - area.height * ratio - gap, area.width * 0.2f, area.width * 0.3f);
-                float width = Mathf.Max(0, area.width - railWidth - gap);
+                float shaftWidth = Mathf.Min(area.height * shaftTexture.width / shaftTexture.height, area.width * 0.13f);
+                float railWidth = Mathf.Clamp(area.width - area.height * ratio - shaftWidth - 2 * gap,
+                    area.width * 0.26f, area.width * 0.30f);
+                float width = Mathf.Max(0, area.width - railWidth - shaftWidth - 2 * gap);
                 board.style.width = area.width;
                 board.style.height = area.height;
                 board.style.left = 0;
                 board.style.top = 0;
                 picture.style.width = width;
+                shaft.style.width = shaftWidth;
                 controls.style.width = railWidth;
                 header.style.width = area.width;
                 satisfaction.style.width = railWidth;
             });
-            return (picture, controls);
+            return (shaft, controls);
         }
 
         private void CreateArtFloorInfo(Button button, int floor)

@@ -24,6 +24,22 @@
     ]
   },
   "technical_checks_passed": true,
+  "positionIndicator": {
+    "shaft": {
+      "source": "position-shaft.aseprite",
+      "size": [40, 223],
+      "layers": ["Recessed steel panels", "Steel frame and rivets", "Landing marks", "Left and right guide rails", "Amber header lights"],
+      "floorCentersFromTop": [22, 67, 112, 157, 202]
+    },
+    "cabin": {
+      "source": "position-cabin.aseprite",
+      "size": [30, 34],
+      "layers": ["Cabin chassis and sill", "Double sliding doors", "Safety edges and cabin lights", "Direction display"]
+    },
+    "unityResources": "Assets/_Project/Prototype/Runtime/Resources/Hud",
+    "directionArrow": "Runtime HUD while moving",
+    "landingLight": "Runtime HUD at the current floor while stopped"
+  },
   "cabinInterior": {
     "source": "cabin-interior.aseprite",
     "export": "cabin-interior.png",

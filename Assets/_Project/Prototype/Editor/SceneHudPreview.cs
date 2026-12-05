@@ -16,6 +16,7 @@ namespace Etazh.Prototype.Editor
         private const float ArtworkHeight = 600f;
         private const float HeaderOffset = 61f;
         private const float RailGap = 8f;
+        private const float ShaftAspect = 40f / 223f;
 
         private static readonly ConditionalWeakTable<SceneView, Preview> Previews = new();
         private static PrototypeController _source;
@@ -53,7 +54,8 @@ namespace Etazh.Prototype.Editor
             Bounds bounds = _source.SceneHudBounds;
             Vector3 max = bounds.max;
             Vector3 min = bounds.min;
-            bounds.Encapsulate(max + new Vector3(bounds.size.x / 3f + 0.4f, bounds.size.y * 0.14f, 0));
+            bounds.Encapsulate(max + new Vector3(bounds.size.x / 3f + bounds.size.y * ShaftAspect + 0.4f,
+                bounds.size.y * 0.14f, 0));
             bounds.Encapsulate(min - new Vector3(0.2f, bounds.size.y * 0.09f, 0));
             bounds.Expand(0.35f);
             Rect viewport = view.cameraViewport;
@@ -127,6 +129,7 @@ namespace Etazh.Prototype.Editor
             private VisualElement _satisfaction;
             private VisualElement _board;
             private VisualElement _picture;
+            private VisualElement _shaft;
             private VisualElement _rail;
             private Rect _lastRect;
             private Rect _lastViewport;
@@ -170,7 +173,8 @@ namespace Etazh.Prototype.Editor
                 float scale = picture.height / ArtworkHeight;
                 float pictureWidth = picture.width / scale;
                 float railWidth = pictureWidth / 3f;
-                float width = pictureWidth + RailGap + railWidth;
+                float shaftWidth = ArtworkHeight * ShaftAspect;
+                float width = pictureWidth + 2 * RailGap + shaftWidth + railWidth;
 
                 _root.style.left = picture.x;
                 _root.style.top = picture.y - HeaderOffset * scale;
@@ -180,6 +184,7 @@ namespace Etazh.Prototype.Editor
                 _board.style.height = ArtworkHeight;
                 _board.style.width = width;
                 _picture.style.width = pictureWidth;
+                _shaft.style.width = shaftWidth;
                 _rail.style.width = railWidth;
                 _header.style.width = width;
                 _satisfaction.style.width = railWidth;
@@ -209,6 +214,7 @@ namespace Etazh.Prototype.Editor
                 _satisfaction = _root.Q(className: "satisfaction");
                 _board = _root.Q("art-board");
                 _picture = _root.Q("art-viewport");
+                _shaft = _root.Q("art-position-shaft");
                 _rail = _root.Q(className: "art-controls");
                 AllowScenePicking(_root);
                 _clip.Add(_root);

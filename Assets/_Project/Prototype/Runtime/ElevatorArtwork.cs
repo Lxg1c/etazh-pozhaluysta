@@ -88,7 +88,6 @@ namespace Etazh.Prototype
         private readonly Dictionary<PassengerCall, int> _waitingSlots = new();
         private RenderTexture _target;
         private Sprite _patiencePixel;
-        private SpriteRenderer _travelCabin;
         private Sprite[][] _casts;
         private Sprite[] _portraits;
         private ApartmentDoor[][] _apartments;
@@ -152,17 +151,6 @@ namespace Etazh.Prototype
                     new Vector2(0.5f, 0.5f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
             }
 
-            _travelCabin = new GameObject("Кабина в пути").AddComponent<SpriteRenderer>();
-            Transform landingDoor = _doors[cabinReferenceFloor].transform;
-            _travelCabin.transform.SetParent(cabinRoot, false);
-            _travelCabin.transform.localPosition = cabinRoot.InverseTransformPoint(landingDoor.position);
-            _travelCabin.transform.localScale = landingDoor.localScale;
-            _travelCabin.sprite = _doorFrames[0];
-            _travelCabin.sharedMaterial = _cabin.sharedMaterial;
-            _travelCabin.color = new Color32(174, 251, 255, 255);
-            _travelCabin.sortingOrder = 61;
-            _travelCabin.enabled = false;
-
             _landingSills = new Vector2[_doors.Length];
             for (int i = 0; i < _doors.Length; i++)
             {
@@ -195,8 +183,8 @@ namespace Etazh.Prototype
             {
                 double opening = (time - model.DoorsOpenedAt) / DoorAnimationTicks;
                 double closing = (model.DoorsCloseAt - time) / DoorAnimationTicks;
-                float progress = Mathf.Clamp01((float)Math.Min(opening, closing));
-                int frame = Mathf.RoundToInt(progress * (_doorFrames.Length - 1));
+                float doorProgress = Mathf.Clamp01((float)Math.Min(opening, closing));
+                int frame = Mathf.RoundToInt(doorProgress * (_doorFrames.Length - 1));
                 _doors[openFloor - 1].sprite = _doorFrames[frame];
             }
             _previousOpenFloor = openFloor;
@@ -207,7 +195,6 @@ namespace Etazh.Prototype
             _cabin.transform.parent.localPosition = _cabinOffset
                 + Vector3.Lerp(_floors[lower - 1].localPosition, _floors[upper - 1].localPosition, floorPosition - lower);
             _cabin.enabled = doorsOpen;
-            _travelCabin.enabled = model.State == LiftState.Moving && !model.Finished;
 
             int previouslyVisible = _visible;
             _visible = 0;

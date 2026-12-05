@@ -23,6 +23,12 @@ Read the project's [2D art notes](../../../docs/rules/2d-art.md) for source file
 
 When the user adjusts a floor in the editor, read that live transform first. Compare the sprite centers for the whole fixture, including the wall glow and floor spill. Texture pivots can differ, so matching transform X alone can leave the illumination off center. Apply the position changes to the corresponding parts, then compare the centers after saving.
 
+## Moving artwork alongside a floor HUD
+
+Export the static frame and moving car separately from their layered Aseprite sources. Derive the car's vertical position from fractional floor position and the floor centers in the frame artwork. This keeps the car aligned with the labels as the panel resizes. In PlayMode, compare the bounds of the building, track and floor buttons, then check the car at its starting floor, during travel and on arrival.
+
+When a separate shaft indicates travel, keep the moving car and its direction in the HUD. At a stop, highlight the floor position and let the scene's entrance show passengers and door motion. Verify both displays in a captured trip through arrival.
+
 ## Animation over an illustrated menu
 
 1. Crop a fixed rectangle around the animated subject and keep the original crop as a layer in Aseprite. Match the opening frame to the original and keep the edges identical across frames so the overlay blends with the illustration.

@@ -135,6 +135,73 @@ namespace Etazh.Prototype.Tests
         }
 
         [UnityTest]
+        public IEnumerator ArtCabinTracksTheRouteInTheShaftBesideTheBuilding()
+        {
+            yield return OpenScene("ElevatorGame");
+            VisualElement root = UnityEngine.Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
+            VisualElement picture = root.Q("art-viewport");
+            VisualElement shaft = root.Q("art-position-shaft");
+            VisualElement cabin = root.Q("art-lift-marker");
+            VisualElement landingLight = root.Q("art-landing-light");
+            Label direction = root.Q<Label>("art-lift-direction");
+            ElevatorArtwork artwork = UnityEngine.Object.FindFirstObjectByType<ElevatorArtwork>();
+            const BindingFlags artworkFields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var landingDoors = (SpriteRenderer[])typeof(ElevatorArtwork).GetField("_doors", artworkFields).GetValue(artwork);
+            var landingFrames = (Sprite[])typeof(ElevatorArtwork).GetField("_doorFrames", artworkFields).GetValue(artwork);
+            Button first = root.Q<Button>("select-1");
+            Button fifth = root.Q<Button>("select-5");
+            Submit(root.Q<Button>("main-menu-start"));
+            VisualElement hud = root.Q(className: "art-screen");
+            hud.style.width = 900;
+            hud.style.height = 506;
+            yield return null;
+            yield return null;
+
+            Assert.That(cabin.parent, Is.SameAs(shaft));
+            Assert.That(shaft.worldBound.xMin, Is.GreaterThan(picture.worldBound.xMax));
+            Assert.That(fifth.worldBound.xMin, Is.GreaterThan(shaft.worldBound.xMax));
+            Assert.That(cabin.worldBound.center.y, Is.EqualTo(first.worldBound.center.y).Within(5));
+            Texture2D closedCabin = cabin.style.backgroundImage.value.texture;
+            Assert.That(closedCabin.filterMode, Is.EqualTo(FilterMode.Point));
+            Assert.That(landingLight.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            float startTop = cabin.style.top.value.value;
+            Submit(fifth);
+
+            float deadline = Time.realtimeSinceStartup + 1f;
+            while (cabin.style.top.value.value >= startTop && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(cabin.style.top.value.value, Is.LessThan(startTop));
+            Assert.That(direction.text, Is.EqualTo("▲"));
+            Assert.That(cabin.style.backgroundImage.value.texture, Is.SameAs(closedCabin));
+            Assert.That(landingLight.style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            deadline = Time.realtimeSinceStartup + 7f;
+            while (direction.text.Length > 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(direction.text, Is.Empty);
+            yield return null;
+            Assert.That(cabin.worldBound.center.y, Is.EqualTo(fifth.worldBound.center.y).Within(5));
+            Assert.That(landingLight.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(landingLight.worldBound.center.y, Is.EqualTo(cabin.worldBound.center.y).Within(1));
+
+            SpriteRenderer destinationDoors = landingDoors[4];
+            bool sawFullyOpen = false;
+            deadline = Time.realtimeSinceStartup + 2f;
+            do
+            {
+                Assert.That(cabin.style.backgroundImage.value.texture, Is.SameAs(closedCabin));
+                if (destinationDoors.sprite == landingFrames[^1])
+                    sawFullyOpen = true;
+                if (destinationDoors.sprite == landingFrames[0] && sawFullyOpen)
+                    break;
+                yield return null;
+            } while (Time.realtimeSinceStartup < deadline);
+
+            Assert.That(sawFullyOpen, Is.True);
+            Assert.That(destinationDoors.sprite, Is.SameAs(landingFrames[0]));
+        }
+
+        [UnityTest]
         public IEnumerator PauseCanCancelExitOrReturnToMenuAndStartFresh()
         {
             yield return OpenScene("ElevatorGame");
