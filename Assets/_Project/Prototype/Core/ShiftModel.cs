@@ -30,12 +30,26 @@ namespace Etazh.Prototype
         private int _nextLiftEvent;
         private int _routeEnd;
 
-        public ShiftModel(IReadOnlyList<PassengerCall> schedule)
+        private int _satisfactionSum;
+
+        public ShiftModel(IReadOnlyList<PassengerCall> schedule, Upgrade upgrades = Upgrade.None, int day = 0,
+            int level = 1)
         {
             if (schedule == null)
                 throw new ArgumentNullException(nameof(schedule));
 
-            _schedule = schedule.OrderBy(call => call.Tick).ToArray();
+            if (level < 1 || level > WorkWeek.MaxLevel)
+                throw new ArgumentOutOfRangeException(nameof(level));
+            MaximumWeightKg = WorkWeek.WeightLimit(level);
+            MaximumSpaceUnits = WorkWeek.SpaceLimit(level);
+            Day = day;
+            if (day != 0)
+                (Goal, GoalTarget) = WorkWeek.TaskFor(day);
+            Upgrades = upgrades;
+            var calls = schedule.OrderBy(call => call.Tick);
+            _schedule = (upgrades & Upgrade.Platform) != 0
+                ? calls.Select(call => call.WithPlatform()).ToArray()
+                : calls.ToArray();
             for (int index = 0; index < _waiting.Length; index++)
             {
                 _waiting[index] = new List<PassengerCall>();
@@ -48,6 +62,19 @@ namespace Etazh.Prototype
             TryBoardWhileStopped();
         }
 
+        public int Day { get; }
+        public Upgrade Upgrades { get; }
+        public IReadOnlyList<PassengerCall> Schedule => _schedule;
+        public Assignment Goal { get; }
+        public int GoalProgress { get; private set; }
+        public int GoalTarget { get; }
+        public bool GoalReached => Day != 0 && GoalProgress >= GoalTarget;
+        public int AverageSatisfaction => Tick == 0 ? Satisfaction : _satisfactionSum / Math.Min(Tick, ShiftRules.ShiftTicks - 1);
+        public int MaximumWeightKg { get; }
+        public int MaximumSpaceUnits { get; }
+        public bool EngineBoost => (Upgrades & Upgrade.Engine) != 0 && OnBoardCount >= WorkWeek.EnginePassengers;
+        private int TravelTicks => EngineBoost ? WorkWeek.EngineTravelTicks : ShiftRules.TravelTicksPerFloor;
+        private int StopTicks => (Upgrades & Upgrade.Doors) != 0 ? WorkWeek.FastStopTicks : ShiftRules.StopTicks;
         public int Tick { get; private set; }
         public int CurrentFloor { get; private set; } = 1;
         public int TargetFloor { get; private set; } = 1;
@@ -94,14 +121,21 @@ namespace Etazh.Prototype
         public double ApproachProgressAt(int floor)
             => TryGetApproach(floor, out _, out double progress) ? progress : -1;
 
-        public bool PartyApproachingAt(int floor)
+        public bool TryGetEventNotice(int floor, out PassengerCall upcoming)
         {
-            for (int i = _nextCall; i < _schedule.Count && _schedule[i].Tick - Tick <= ShiftRules.PartyNoticeTicks; i++)
+            bool radio = (Upgrades & Upgrade.Radio) != 0;
+            int lead = radio ? WorkWeek.NoticeSeconds * ShiftRules.TicksPerSecond : ShiftRules.PartyNoticeTicks;
+            for (int i = _nextCall; i < _schedule.Count && _schedule[i].Tick - Tick <= lead; i++)
             {
                 var call = _schedule[i];
-                if (call.Origin == floor && call.Kind == PassengerKind.PartyGuest)
-                    return true;
+                if (call.Origin != floor || call.Kind == PassengerKind.Resident)
+                    continue;
+                if (!radio && call.Kind != PassengerKind.PartyGuest && call.Tick - Tick > ShiftRules.ApproachTicks)
+                    continue;
+                upcoming = call;
+                return true;
             }
+            upcoming = default;
             return false;
         }
 
@@ -193,7 +227,7 @@ namespace Etazh.Prototype
         private void SetTravelTarget(int floor)
         {
             TargetFloor = floor;
-            _nextLiftEvent = _movementStart + Math.Abs(floor - CurrentFloor) * ShiftRules.TravelTicksPerFloor;
+            _nextLiftEvent = _movementStart + Math.Abs(floor - CurrentFloor) * TravelTicks;
         }
 
         public double LiftPosition(double fractionalTick)
@@ -238,6 +272,7 @@ namespace Etazh.Prototype
             int satisfactionChange = (Delivered - previousDelivered) * ShiftRules.SatisfactionPerDelivery
                 - (LeftByStairs - previousDepartures) * ShiftRules.SatisfactionLostPerDeparture;
             Satisfaction = Math.Clamp(Satisfaction + satisfactionChange, 0, ShiftRules.MaximumSatisfaction);
+            _satisfactionSum += Satisfaction;
         }
 
         private bool AddScheduledCalls()
@@ -245,7 +280,8 @@ namespace Etazh.Prototype
             bool newCallHere = false;
             while (_nextCall < _schedule.Count && _schedule[_nextCall].Tick == Tick)
             {
-                PassengerCall call = _schedule[_nextCall++];
+                // Queue deadlines stay fixed even when satisfaction changes later.
+                PassengerCall call = _schedule[_nextCall++].StartWaiting(Satisfaction);
                 _waiting[call.Origin - 1].Add(call);
                 newCallHere |= call.Origin == CurrentFloor;
             }
@@ -283,6 +319,8 @@ namespace Etazh.Prototype
 
                 record.Add((passenger, Tick, index, cabinCount));
                 DeliveredPoints += passenger.Reward;
+                if (Day != 0 && WorkWeek.Counts(Goal, passenger))
+                    GoalProgress++;
                 WeightKg -= passenger.WeightKg;
                 UsedSpace -= passenger.SpaceUnits;
                 _onBoard.RemoveAt(index);
@@ -297,7 +335,8 @@ namespace Etazh.Prototype
         {
             List<PassengerCall> queue = _waiting[CurrentFloor - 1];
             IReadOnlyList<int> selected = BoardingSelection.Choose(
-                queue, ShiftRules.MaximumWeightKg - WeightKg, ShiftRules.MaximumSpaceUnits - UsedSpace, Direction);
+                queue, MaximumWeightKg - WeightKg, MaximumSpaceUnits - UsedSpace, Direction,
+                (Upgrades & Upgrade.Priority) != 0);
 
             for (int index = selected.Count - 1; index >= 0; index--)
             {
@@ -328,7 +367,7 @@ namespace Etazh.Prototype
             if (State != LiftState.DoorsOpen)
                 DoorsOpenedAt = Tick;
             State = LiftState.DoorsOpen;
-            _nextLiftEvent = Tick + ShiftRules.StopTicks;
+            _nextLiftEvent = Tick + StopTicks;
         }
 
         private void RegisterTransfer(int boarded, int alighted)

@@ -482,6 +482,43 @@ namespace Etazh.Prototype.Tests
             Assert.That(shift.Satisfaction, Is.EqualTo(100));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void SatisfactionLocksExtraPatienceAtTheStartOfWaiting(int day)
+        {
+            int tripTicks = ShiftRules.StopTicks + ShiftRules.TravelTicksPerFloor;
+            int ninthDelivery = 9 * tripTicks;
+            var calls = new System.Collections.Generic.List<PassengerCall>
+            {
+                new(0, 4, 1),
+                new(ninthDelivery, 3, 1),
+                new(ninthDelivery + 1, 3, 1),
+                new(ninthDelivery + 1, 5, 1, 50, 1, PassengerKind.Courier),
+                new(ShiftRules.PatienceTicks + 1, 4, 1)
+            };
+            for (int i = 0; i < 9; i++)
+                calls.Add(new PassengerCall(i * tripTicks, 1 + i % 2, 2 - i % 2));
+            var shift = new ShiftModel(calls, day: day);
+            for (int i = 0; i < 9; i++)
+            {
+                Assert.That(shift.TrySelectFloor(3 - shift.CurrentFloor), Is.True);
+                Advance(shift, tripTicks);
+            }
+            Assert.That(shift.Satisfaction, Is.EqualTo(77));
+            Assert.That(shift.PatienceRemainingAt(3), Is.EqualTo(250), "Calls precede delivery on the same tick.");
+            Advance(shift, 1);
+            Assert.That(shift.PatienceRemainingAt(3, 1), Is.EqualTo(300));
+            Assert.That(shift.PatienceRemainingAt(5), Is.EqualTo(170));
+            Advance(shift, ShiftRules.PatienceTicks + 1 - shift.Tick);
+            Assert.That(shift.Satisfaction, Is.EqualTo(71));
+            Assert.That(shift.PatienceRemainingAt(4), Is.EqualTo(250));
+            Assert.That(shift.WaitingPassengerAt(3, 1).PatienceTicks, Is.EqualTo(300));
+            Advance(shift, ninthDelivery + 170 - shift.Tick);
+            Assert.That(shift.PatienceRemainingAt(5), Is.EqualTo(1));
+            Advance(shift, 1);
+            Assert.That(shift.WaitingAt(5), Is.Zero);
+        }
+
         private static void Advance(ShiftModel shift, int ticks)
         {
             for (int tick = 0; tick < ticks; tick++)

@@ -35,6 +35,8 @@ namespace Etazh.Prototype
         public const int MaximumSpaceUnits = 4;
         public const int StairPenalty = 2;
         public const int InitialSatisfaction = 50;
+        public const int PatienceBonusThreshold = 75;
+        public const int PatienceBonusSeconds = 5;
         public const int MaximumSatisfaction = 100;
         public const int SatisfactionPerDelivery = 3;
         public const int SatisfactionLostPerDeparture = 6;
@@ -125,6 +127,7 @@ namespace Etazh.Prototype
             WeightKg = weightKg;
             SpaceUnits = spaceUnits;
             Kind = kind;
+            HasPatienceBonus = false;
         }
 
         public int Tick { get; }
@@ -133,7 +136,24 @@ namespace Etazh.Prototype
         public int WeightKg { get; }
         public int SpaceUnits { get; }
         public PassengerKind Kind { get; }
-        public int PatienceTicks => Kind == PassengerKind.Courier ? ShiftRules.CourierPatienceTicks : ShiftRules.PatienceTicks;
+
+        private PassengerCall(PassengerCall call, bool bonus)
+        {
+            this = call;
+            HasPatienceBonus = bonus;
+        }
+
+        internal PassengerCall StartWaiting(int satisfaction)
+            => new(this, satisfaction >= ShiftRules.PatienceBonusThreshold);
+
+        internal PassengerCall WithPlatform()
+            => Kind == PassengerKind.Mover && SpaceUnits > WorkWeek.PlatformSpace
+                ? new PassengerCall(Tick, Origin, Destination, WeightKg, WorkWeek.PlatformSpace, Kind)
+                : this;
+
+        public bool HasPatienceBonus { get; }
+        public int PatienceTicks => (Kind == PassengerKind.Courier ? ShiftRules.CourierPatienceTicks : ShiftRules.PatienceTicks)
+            + (HasPatienceBonus ? ShiftRules.PatienceBonusSeconds * ShiftRules.TicksPerSecond : 0);
         internal int PatienceDeadline => Tick + PatienceTicks;
         public int Reward => Kind switch
         {

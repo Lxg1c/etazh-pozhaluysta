@@ -1,0 +1,107 @@
+.career-screen {
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background-size: cover;
+    background-position: left center;
+    overflow: hidden;
+    color: var(--cream);
+    font-size: 20px;
+}
+.career-screen Label { margin: 0; padding: 0; }
+.career-shade { flex-grow: 1; background-color: rgba(3, 10, 28, 0.62); }
+.career-canvas {
+    position: absolute;
+    width: 1280px; height: 720px;
+    transform-origin: 0 0;
+    align-items: center;
+    justify-content: center;
+}
+.career-board.menu-frame {
+    width: 1176px;
+    padding: 20px 28px;
+}
+.career-row, .career-line, .career-body, .shop-item, .letter, .pay-line, .pay-total {
+    flex-direction: row;
+    align-items: center;
+}
+.career-line, .shop-item, .pay-line, .pay-total { justify-content: space-between; }
+.career-heading, .wallet { font-size: 23px; color: var(--gold); }
+.career-screen .day-stamp {
+    width: 54px; height: 38px; margin: 0 4px;
+    background-color: var(--panel); color: var(--soft);
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    font-size: 18px;
+    border-radius: 4px;
+}
+.career-screen .day-stamp.past { color: var(--mint); border-bottom-width: 3px; border-bottom-color: var(--mint); }
+.career-screen .day-stamp.today { color: var(--ink); background-color: var(--gold); }
+.career-body {
+    margin: 15px 0;
+    padding: 16px 0;
+    border-width: 2px 0;
+    border-color: var(--line);
+    align-items: stretch;
+}
+.briefing { width: 47%; padding-right: 28px; justify-content: space-between; }
+.caption, .signature { color: var(--mint); font-size: 16px; -unity-font-style: bold; letter-spacing: 1px; }
+.career-screen .day-title { font-size: 26px; margin-top: 12px; margin-bottom: 15px; }
+.letter { background-color: #ffeac0; padding: 14px; border-bottom-width: 5px; border-color: #ce9152; }
+.neighbor { width: 73px; height: 72px; margin-right: 15px; flex-shrink: 0; }
+.letter-body { flex-grow: 1; flex-basis: 0; }
+.career-screen .signature { color: #854326; margin-bottom: 5px; }
+.letter-text { color: #222d3c; white-space: normal; font-size: 19px; }
+.assignment {
+    padding: 12px 16px;
+    margin: 15px 0;
+    border-left-width: 5px;
+    border-color: var(--gold);
+    background-color: #243650;
+}
+.assignment .caption { color: var(--gold); margin-bottom: 5px; }
+.objective { font-size: 23px; -unity-font-style: bold; }
+.brief-tip { white-space: normal; font-size: 20px; color: #eaf5f2; }
+.career-screen .pay-tip { margin-top: 12px; font-size: 17px; color: var(--soft); }
+.workshop { width: 53%; padding-left: 26px; border-left-width: 2px; border-color: var(--line); }
+.lift-panel {
+    padding: 12px 12px 9px 15px;
+    margin-bottom: 16px;
+    background-color: #243650;
+    border-left-width: 4px;
+    border-color: var(--gold);
+}
+.lift-panel .shop-title { color: var(--gold); margin-bottom: 6px; }
+.lift-step { width: 30px; height: 12px; margin-left: 5px; background-color: #10233a; }
+.lift-step.reached { background-color: var(--gold); border-bottom-width: 3px; border-color: #bf7532; }
+.lift-limit { font-size: 19px; -unity-font-style: bold; }
+.lift-panel .career-line .menu-key {
+    width: 195px; height: 42px; font-size: 18px; -unity-font-style: bold;
+}
+.lift-panel .menu-key:enabled { color: var(--gold); }
+.shop-title { font-size: 19px; }
+.slots { font-size: 18px; color: var(--mint); }
+.shop-item {
+    height: 54px;
+    background-color: var(--panel);
+    border-left-width: 4px;
+    border-color: var(--line);
+    padding: 0 11px 0 15px;
+    margin-top: 6px;
+}
+.shop-item.installed { background-color: #143f44; border-color: var(--mint); }
+.shop-item.installed .item-title { color: var(--mint); }
+.shop-item .item-effect { font-size: 17px; }
+.item-title { font-size: 21px; -unity-font-style: bold; }
+.item-effect, .career-stats { font-size: 18px; color: var(--soft); }
+.career-screen .workshop-tip {
+    margin-top: 12px; color: var(--soft);
+    font-size: 17px; white-space: normal;
+}
+.career-line .menu-key { margin-top: 0; width: 169px; font-size: 15px; }
+.career-line .menu-key.primary { width: 290px; }
+.shop-item .item-title { font-size: 19px; }
+.shop-item .menu-key { margin-top: 0; width: 140px; height: 41px; font-size: 18px; -unity-font-style: bold; }
+.pay-card.menu-frame { width: 680px; padding: 32px 38px; }
+.pay-line { height: 41px; border-color: var(--line); border-bottom-width: 1px; }
+.pay-total { margin-top: 23px; }
+.pay-card .workshop-tip { margin-bottom: 22px; }

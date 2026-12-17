@@ -469,12 +469,16 @@ namespace Etazh.Prototype
 
         private (float X, float Foot, float Scale) CabinSeat(int count, int index, PassengerCall passenger)
         {
-            bool singleInRow = count == 1 || (count == 3 && index == 2);
-            float x = singleInRow ? 17 : 13 + index % 2 * 8;
-            float foot = count > 2 && index < 2 ? 20 : 28;
+            int backRow = count <= 2 ? 0 : Mathf.Max(2, count / 2);
+            bool behind = index < backRow;
+            int columns = behind ? backRow : count - backRow;
+            int column = behind ? index : index - backRow;
+            float spacing = columns == 4 ? 5.5f : columns == 3 ? 7 : 8;
+            float x = 17 + (column - (columns - 1) * 0.5f) * spacing;
+            float foot = behind ? 20 : 28;
             float scale = count == 1 ? 1 : passenger.WeightKg >= 150 ? 0.72f : 0.82f;
             return (x * _cabinScale.x + _cabinInteriorOffset.x, foot * _cabinScale.y - _cabinInteriorOffset.y,
-                count > 2 ? Mathf.Min(scale, 0.76f) : scale);
+                count == 7 ? 0.54f : count >= 5 ? 0.65f : count > 2 ? Mathf.Min(scale, 0.76f) : scale);
         }
 
         private static float Progress(double value, double start, double end)

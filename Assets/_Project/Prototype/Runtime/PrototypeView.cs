@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -8,8 +6,7 @@ namespace Etazh.Prototype
 {
     internal sealed class PrototypeView
     {
-        private const string ControlsHint = "Выбери этаж мышью или клавишами 1–5. По пути можно добавить остановки.";
-        private const int EventHintTailTicks = 6 * ShiftRules.TicksPerSecond;
+        private const string RouteHint = "Конечный этаж задаёт маршрут. По пути можно забрать попутчиков.";
 
         private readonly bool _artMode;
         private readonly Func<PassengerCall, Sprite> _portrait;
@@ -18,6 +15,14 @@ namespace Etazh.Prototype
         private readonly Label _phase;
         private readonly Label _score;
         private readonly Label _record;
+        private readonly VisualElement _recordPanel;
+        private readonly VisualElement _taskPanel;
+        private readonly Label _taskName;
+        private readonly Label _day;
+        private readonly Label _patienceBonus;
+        private readonly Label _objective;
+        private readonly VisualElement _goalFill;
+        private int _previousProgress = -1;
         private readonly Label _satisfaction;
         private readonly VisualElement _satisfactionMeter;
         private readonly VisualElement _satisfactionPointer;
@@ -34,9 +39,6 @@ namespace Etazh.Prototype
         private readonly VisualElement[] _approaching = new VisualElement[ShiftRules.FloorCount];
         private readonly VisualElement[] _waitingPeople = new VisualElement[ShiftRules.FloorCount];
         private readonly Label[] _transfers = new Label[ShiftRules.FloorCount];
-        private readonly Label _summary;
-        private readonly Label _shiftHint;
-        private (int From, int Until, string Text)[] _eventHints = Array.Empty<(int, int, string)>();
         private readonly VisualElement _shiftProgress;
         private readonly VisualElement _cabin;
         private readonly VisualElement _artLiftMarker;
@@ -45,6 +47,9 @@ namespace Etazh.Prototype
         private readonly VisualElement _overlay;
         private readonly Label _overlayTitle;
         private readonly Label _overlayBody;
+        private readonly VisualElement _results;
+        private readonly Label _points;
+        private readonly Label _bestScore;
         private readonly Button _start;
         private readonly Button _pause;
         private readonly Button _resume;
@@ -85,6 +90,7 @@ namespace Etazh.Prototype
             _artMode = artwork != null || scenePreview;
             _portrait = portrait;
             root.styleSheets.Add(Resources.Load<StyleSheet>("ElevatorPrototype"));
+            MenuStyle.Apply(root);
             root.style.unityFontDefinition = FontDefinition.FromFont(Resources.Load<Font>("Fonts/LiberationSans"));
             root.AddToClassList("screen");
             if (_artMode)
@@ -97,8 +103,7 @@ namespace Etazh.Prototype
             if (_artMode)
             {
                 counters = AddBox(header, "art-counters");
-                _phase = new Label();
-                _phase.AddToClassList("phase");
+
             }
             else
             {
@@ -110,6 +115,8 @@ namespace Etazh.Prototype
             VisualElement clock = AddBox(counters, "clock");
             if (!_artMode)
                 AddLabel(clock, "ДО КОНЦА СМЕНЫ", "eyebrow");
+            else
+                _day = AddLabel(clock, "", "muted");
             _clock = AddLabel(clock, "", "clock-value");
             _clock.name = "clock";
             VisualElement shiftTrack = AddBox(clock, "shift-track");
@@ -121,18 +128,28 @@ namespace Etazh.Prototype
             _score.name = "score";
             if (_artMode)
             {
-                var record = AddBox(counters, "art-record");
-                AddLabel(record, "РЕКОРД", "muted");
-                _record = AddLabel(record, "0", "score-value");
+                _recordPanel = AddBox(counters, "art-record");
+                AddLabel(_recordPanel, "РЕКОРД", "muted");
+                _record = AddLabel(_recordPanel, "0", "score-value");
                 _record.name = "record";
                 ApplyDisplayFont(counters);
+
+                _taskPanel = AddBox(header, "task-panel");
+                _taskPanel.style.display = DisplayStyle.None;
+                var taskRow = AddBox(_taskPanel, "task-row");
+                _taskName = AddLabel(taskRow, "", "task-name");
+                _objective = AddLabel(taskRow, "", "shift-task");
+                _objective.name = "shift-task";
+                ApplyDisplayFont(_objective);
+                _goalFill = AddBox(AddBox(_taskPanel, "task-track"), "task-fill");
             }
 
             _satisfactionMeter = AddBox(header, "satisfaction");
             if (_artMode)
             {
                 _satisfactionMeter.tooltip = "Довольство пассажиров";
-                var satisfactionTrack = AddBox(_satisfactionMeter, "satisfaction-track");
+                var moodRow = AddBox(_satisfactionMeter, "mood-row");
+                var satisfactionTrack = AddBox(moodRow, "satisfaction-track");
                 satisfactionTrack.name = "satisfaction-track";
                 satisfactionTrack.style.backgroundImage = Resources.Load<Texture2D>("Hud/mood-gradient");
                 _satisfactionPointer = AddBox(satisfactionTrack, "satisfaction-pointer");
@@ -146,7 +163,9 @@ namespace Etazh.Prototype
                 _settleSatisfactionFace = _satisfactionPointer.schedule.Execute(() =>
                     _satisfactionPointer.style.scale = new Scale(Vector3.one));
                 _settleSatisfactionFace.Pause();
-                _satisfaction = AddLabel(_satisfactionMeter, "", "satisfaction-value");
+                _satisfaction = AddLabel(moodRow, "", "satisfaction-value");
+                _patienceBonus = AddLabel(_satisfactionMeter, "", "patience-bonus");
+                _patienceBonus.name = "patience-bonus";
                 ApplyDisplayFont(_satisfaction);
             }
             else
@@ -171,7 +190,7 @@ namespace Etazh.Prototype
                 ApplyDisplayFont(_weight);
                 ApplyDisplayFont(_space);
                 header.Add(_satisfactionMeter);
-                var board = CreateArtBoard(stage, artwork, header, _satisfactionMeter);
+                var board = CreateArtBoard(stage, artwork, header);
                 controls = board.Rail;
                 _artLiftMarker = AddBox(board.Shaft, "art-lift-marker");
                 _artLiftMarker.name = "art-lift-marker";
@@ -217,93 +236,76 @@ namespace Etazh.Prototype
                     CreateArtFloorInfo(_buttons[floor - 1], floor);
             }
 
-            _shiftHint = AddLabel(root, ControlsHint, "shift-hint");
-            _shiftHint.name = "shift-hint";
-
-            VisualElement footer = AddBox(root, "footer");
-            if (_artMode)
-                footer.Add(_phase);
-            _summary = AddLabel(footer, "", "summary");
-            _status = AddLabel(_artMode ? footer : controls, "", "status");
-            _status.name = "lift-status";
-            _pause = new Button(togglePause) { name = "pause-shift", text = "Пауза · Esc" };
+            if (!_artMode)
+            {
+                _status = AddLabel(controls, "", "status");
+                _status.name = "lift-status";
+            }
+            _pause = new Button(togglePause) { name = "pause-shift", tooltip = "Пауза · Esc" };
             _pause.AddToClassList("pause-button");
             _pause.SetEnabled(false);
-            footer.Add(_pause);
+            header.Add(_pause);
+            for (int i = 0; i < 2; i++)
+                AddBox(_pause, "pause-bar").pickingMode = PickingMode.Ignore;
 
             _overlay = AddBox(root, "overlay");
             VisualElement card = AddBox(_overlay, "card");
-            _overlayTitle = AddLabel(card, "", "card-title");
+            MenuStyle.Frame(card);
+            _overlayTitle = MenuStyle.Heading(card, "");
+            _results = AddBox(card, "result-scores");
+            _points = ResultColumn(_results, "СЧЁТ");
+            _bestScore = ResultColumn(_results, "РЕКОРД");
             _overlayBody = AddLabel(card, "", "card-body");
-            _start = new Button(start) { name = "start-shift" };
-            _start.AddToClassList("start");
-            card.Add(_start);
+            _start = MenuStyle.Key(card, "start-shift", "", start, true);
             if (returnToMenu != null)
-            {
-                var menu = new Button(returnToMenu) { name = "return-to-menu", text = "Главное меню" };
-                menu.AddToClassList("start");
-                menu.AddToClassList("return-to-menu");
-                card.Add(menu);
-            }
+                MenuStyle.Key(card, "return-to-menu", "Главное меню", returnToMenu);
 
             _pauseOverlay = AddBox(root, "overlay");
             _pauseOverlay.name = "shift-pause";
             _pauseOverlay.style.display = DisplayStyle.None;
-            VisualElement pauseCard = AddBox(_pauseOverlay, "card");
-            pauseCard.AddToClassList("pause-card");
+            VisualElement pauseCard = AddBox(_pauseOverlay, "pause-card");
+            MenuStyle.Frame(pauseCard);
             _pauseActions = new VisualElement();
             pauseCard.Add(_pauseActions);
-            AddLabel(_pauseActions, "ПАУЗА", "pause-title");
+            MenuStyle.Banner(_pauseActions, "ПАУЗА");
             _pauseVolume = new VolumeControl("pause-volume");
             _pauseActions.Add(_pauseVolume);
-            _resume = new Button(togglePause) { name = "resume-shift", text = "Продолжить" };
-            _resume.AddToClassList("pause-button");
-            _resume.AddToClassList("pause-resume");
-            _pauseActions.Add(_resume);
+            _resume = MenuStyle.Key(_pauseActions, "resume-shift", "Продолжить", togglePause, true);
             if (returnToMenu != null)
             {
-                _requestReturn = new Button(() => SetReturnConfirmation(true)) { name = "pause-return-to-menu", text = "Главное меню" };
-                _requestReturn.AddToClassList("pause-button");
-                _requestReturn.AddToClassList("pause-resume");
-                _requestReturn.AddToClassList("return-to-menu");
-                _pauseActions.Add(_requestReturn);
-
+                _requestReturn = MenuStyle.Key(_pauseActions, "pause-return-to-menu", "Главное меню",
+                    () => SetReturnConfirmation(true));
                 _returnConfirmation = new VisualElement { name = "confirm-return-panel" };
                 _returnConfirmation.style.display = DisplayStyle.None;
                 pauseCard.Add(_returnConfirmation);
-                AddLabel(_returnConfirmation, "Выйти в главное меню?", "pause-title");
-                AddLabel(_returnConfirmation, "Текущая смена будет сброшена.", "card-body");
-                _cancelReturn = new Button(() => SetReturnConfirmation(false)) { name = "cancel-return-to-menu", text = "Остаться" };
-                _cancelReturn.AddToClassList("pause-button");
-                _cancelReturn.AddToClassList("pause-resume");
-                _returnConfirmation.Add(_cancelReturn);
-                var confirm = new Button(returnToMenu) { name = "confirm-return-to-menu", text = "Выйти в меню" };
-                confirm.AddToClassList("pause-button");
-                confirm.AddToClassList("pause-resume");
-                confirm.AddToClassList("return-to-menu");
-                _returnConfirmation.Add(confirm);
+                MenuStyle.Heading(_returnConfirmation, "Прервать смену?");
+                AddLabel(_returnConfirmation, "Результат этой смены не сохранится.", "card-body");
+                _cancelReturn = MenuStyle.Key(_returnConfirmation, "cancel-return-to-menu", "Остаться",
+                    () => SetReturnConfirmation(false), true);
+                MenuStyle.Key(_returnConfirmation, "confirm-return-to-menu", "Выйти в меню", returnToMenu)
+                    .AddToClassList("leave-shift");
             }
         }
 
-        public void PrepareShiftHints(IReadOnlyList<PassengerCall> schedule)
+        private static Label ResultColumn(VisualElement parent, string title)
         {
-            _eventHints = schedule
-                .Where(call => call.Kind != PassengerKind.Resident)
-                .GroupBy(call => call.Kind)
-                .Select(group =>
-                {
-                    PassengerCall first = group.First();
-                    int lead = first.Kind == PassengerKind.PartyGuest ? ShiftRules.PartyNoticeTicks : ShiftRules.ApproachTicks;
-                    string tip = first.Kind switch
-                    {
-                        PassengerKind.Mover => $"Переезд · {first.Origin}-й этаж. Коробки займут {first.SpaceUnits} места, доставка даст {first.Reward} очков.",
-                        PassengerKind.PartyGuest => $"Гости расходятся · {first.Origin}-й этаж. Гости выйдут по очереди, каждый займёт одно место.",
-                        PassengerKind.Courier => $"Курьер · {first.Origin}-й этаж. Ждёт {first.PatienceTicks / ShiftRules.TicksPerSecond} сек., доставка даст {first.Reward} очков.",
-                        _ => ""
-                    };
-                    return (first.Tick - lead, first.Tick + EventHintTailTicks, tip);
-                })
-                .ToArray();
+            var column = AddBox(parent, "result-column");
+            MenuStyle.Pixel(AddLabel(column, title, "result-caption"));
+            var value = AddLabel(column, "", "result-value");
+            MenuStyle.Pixel(value);
+            return value;
+        }
+
+        public void PrepareShift(ShiftModel shift)
+        {
+            _previousProgress = -1;
+            if (!_artMode)
+                return;
+
+            bool career = shift.Day != 0;
+            _recordPanel.style.display = career ? DisplayStyle.None : DisplayStyle.Flex;
+            _taskPanel.style.display = career ? DisplayStyle.Flex : DisplayStyle.None;
+            _day.text = career ? $"ДЕНЬ {shift.Day}" : "ВРЕМЯ";
         }
 
         public void SetPaused(bool paused)
@@ -344,10 +346,12 @@ namespace Etazh.Prototype
 
         public void ShowIntro()
         {
+            _results.style.display = DisplayStyle.None;
             _overlayTitle.text = "Первая смена";
-            _overlayBody.text = "Выбирай этаж мышью или клавишами 1–5.\nДобавляй попутные остановки во время поездки.\nСтрелка рядом с пассажиром показывает, куда он едет.\nЛифт высаживает пассажиров на этажах по пути.";
+            _overlayBody.text = RouteHint + "\nЗа пять минут нужно развезти как можно больше людей.";
             _start.text = "Начать смену";
             _overlay.style.display = DisplayStyle.Flex;
+            _start.schedule.Execute(() => _start.Focus());
         }
 
         public void HideOverlay() => _overlay.style.display = DisplayStyle.None;
@@ -355,8 +359,12 @@ namespace Etazh.Prototype
         public void ShowResults(ShiftModel model, int best)
         {
             _overlayTitle.text = "Смена окончена";
-            _overlayBody.text = $"Счёт {model.Score}   ·   Рекорд {best}\nДоставлено {model.Delivered}   ·   По лестнице {model.LeftByStairs}\nДовольство {model.Satisfaction}%";
+            _results.style.display = DisplayStyle.Flex;
+            _points.text = model.Score.ToString();
+            _bestScore.text = best.ToString();
+            _overlayBody.text = $"Доставлено {model.Delivered}   ·   По лестнице {model.LeftByStairs}   ·   Довольство {model.Satisfaction}%";
             _start.text = "Повторить смену";
+            _start.schedule.Execute(() => _start.Focus());
             _overlay.style.display = DisplayStyle.Flex;
         }
 
@@ -364,54 +372,47 @@ namespace Etazh.Prototype
         {
             int secondsLeft = (ShiftRules.ShiftTicks - model.Tick + ShiftRules.TicksPerSecond - 1) / ShiftRules.TicksPerSecond;
             _clock.text = $"{secondsLeft / 60:00}:{secondsLeft % 60:00}";
-            TrafficPhase phase = ShiftRules.PhaseAt(model.Tick);
-            _phase.text = model.Finished ? "Смена окончена" : PhaseName(phase);
-            _phase.EnableInClassList("busy", !model.Finished && phase == TrafficPhase.Building);
-            _phase.EnableInClassList("peak", !model.Finished && phase >= TrafficPhase.Rush);
             _shiftProgress.style.width = Length.Percent((float)model.Tick / ShiftRules.ShiftTicks * 100);
             _score.text = model.Score.ToString();
             if (_artMode)
+            {
                 _record.text = (best ?? 0).ToString();
+                if (model.Day != 0)
+                    RefreshObjective(model);
+            }
             UpdateSatisfaction(model.Satisfaction);
             if (!_artMode)
             {
+                _phase.text = model.Finished ? "Смена окончена" : PhaseName(ShiftRules.PhaseAt(model.Tick));
+                _status.text = LiftStatus(model, active);
                 _cabinContents.text = model.OnBoardCount == 0 ? "Пусто" : $"{model.OnBoardCount} чел.";
                 _cabinRoutes.text = CabinDestinations(model);
                 _cabin.EnableInClassList("doors-open", model.State == LiftState.DoorsOpen && !model.Finished);
             }
             string weight = _artMode ? "ВЕС" : "Вес";
             string space = _artMode ? "МЕСТО" : "Место";
-            SetMeter(_weight, _weightFill, $"{weight} {model.WeightKg} / {ShiftRules.MaximumWeightKg} кг", model.WeightKg, ShiftRules.MaximumWeightKg);
-            SetMeter(_space, _spaceFill, $"{space} {model.UsedSpace} / {ShiftRules.MaximumSpaceUnits}", model.UsedSpace, ShiftRules.MaximumSpaceUnits);
-            _summary.text = $"Доставлено {model.Delivered}   ·   По лестнице {model.LeftByStairs}";
-            _status.text = LiftStatus(model, active);
+            SetMeter(_weight, _weightFill, $"{weight} {model.WeightKg} / {model.MaximumWeightKg} кг", model.WeightKg, model.MaximumWeightKg);
+            SetMeter(_space, _spaceFill, $"{space} {model.UsedSpace} / {model.MaximumSpaceUnits}", model.UsedSpace, model.MaximumSpaceUnits);
             _pause.SetEnabled(active);
-            RefreshShiftHint(model.Tick, active);
 
             for (int floor = 1; floor <= ShiftRules.FloorCount; floor++)
                 RefreshFloor(model, floor, active);
         }
 
-        private void RefreshShiftHint(int tick, bool active)
+        private void RefreshObjective(ShiftModel model)
         {
-            if (active)
-            {
-                foreach (var hint in _eventHints)
-                {
-                    if (tick < hint.From || tick >= hint.Until)
-                        continue;
-
-                    _shiftHint.text = hint.Text;
-                    _shiftHint.AddToClassList("hint-event");
-                    return;
-                }
-            }
-
-            _shiftHint.text = ControlsHint;
-            _shiftHint.RemoveFromClassList("hint-event");
+            int progress = Math.Min(model.GoalProgress, model.GoalTarget);
+            if (_previousProgress == progress)
+                return;
+            _previousProgress = progress;
+            _taskPanel.EnableInClassList("done", model.GoalReached);
+            _goalFill.style.width = Length.Percent(progress * 100f / model.GoalTarget);
+            _taskName.text = model.GoalReached ? "Выполнено" :
+                model.Goal == Assignment.Special ? "Особые пассажиры" : CareerView.GoalName(model.Goal);
+            _objective.text = model.GoalReached ? $"+{WorkWeek.AssignmentPay} р." : $"{progress}/{model.GoalTarget}";
         }
 
-        public void PositionCabin(double floor, bool moving = false, bool goingUp = false)
+        public void PositionCabin(double floor, bool moving = false, bool goingUp = false, bool boost = false)
         {
             if (!_artMode)
             {
@@ -421,7 +422,8 @@ namespace Etazh.Prototype
 
             Length position = Length.Percent((22f + (ShiftRules.FloorCount - (float)floor) * 45f) / 223f * 100f);
             _artLiftMarker.style.top = position;
-            _artLiftDirection.text = moving ? (goingUp ? "▲" : "▼") : "";
+            _artLiftDirection.EnableInClassList("boost", boost);
+            _artLiftDirection.text = !moving ? "" : goingUp ? (boost ? "▲▲" : "▲") : (boost ? "▼▼" : "▼");
             _artLandingLight.style.top = position;
             _artLandingLight.style.display = moving ? DisplayStyle.None : DisplayStyle.Flex;
         }
@@ -435,7 +437,12 @@ namespace Etazh.Prototype
             _satisfactionMeter.EnableInClassList("below-neutral", value < ShiftRules.InitialSatisfaction);
             if (_artMode)
             {
-                int mood = value < 35 ? 0 : value >= 65 ? 2 : 1;
+                bool bonus = value >= ShiftRules.PatienceBonusThreshold;
+                _satisfactionMeter.EnableInClassList("bonus-active", bonus);
+                _patienceBonus.text = bonus
+                    ? $"Терпение +{ShiftRules.PatienceBonusSeconds} с"
+                    : $"+{ShiftRules.PatienceBonusSeconds} с терпения от {ShiftRules.PatienceBonusThreshold}%";
+                int mood = value < 35 ? 0 : bonus ? 2 : 1;
                 _satisfactionPointer.style.backgroundImage = _satisfactionFaces[mood];
                 if (_lastSatisfaction >= 0)
                 {
@@ -447,7 +454,7 @@ namespace Etazh.Prototype
         }
 
         private static (VisualElement Shaft, VisualElement Rail) CreateArtBoard(
-            VisualElement stage, RenderTexture artwork, VisualElement header, VisualElement satisfaction)
+            VisualElement stage, RenderTexture artwork, VisualElement header)
         {
             VisualElement board = AddBox(stage, "art-board");
             board.name = "art-board";
@@ -481,7 +488,8 @@ namespace Etazh.Prototype
                 shaft.style.width = shaftWidth;
                 controls.style.width = railWidth;
                 header.style.width = area.width;
-                satisfaction.style.width = railWidth;
+                header.EnableInClassList("compact-header", area.width < 1100);
+                controls.EnableInClassList("compact-rail", area.width < 1100);
             });
             return (shaft, controls);
         }
@@ -555,7 +563,7 @@ namespace Etazh.Prototype
             int index = floor - 1;
             int waiting = model.WaitingAt(floor);
             int riding = model.RidingTo(floor);
-            bool hasApproach = model.TryGetApproach(floor, out var approaching, out double approach);
+            bool hasApproach = model.TryGetApproach(floor, out _, out double approach);
             if (!_artMode)
             {
                 _approaching[index].style.display = hasApproach ? DisplayStyle.Flex : DisplayStyle.None;
@@ -564,7 +572,7 @@ namespace Etazh.Prototype
             }
 
             _queue[index].text = waiting > 0 ? $"Ждут {waiting}" : hasApproach ? "Подходит" : "Свободно";
-            RefreshEventNotice(model, floor, waiting, approaching.Kind);
+            RefreshEventNotice(model, floor, waiting);
             RefreshWaitingCards(model, floor, waiting);
             var transfer = model.TransferAt(floor);
             bool recentTransfer = transfer.Tick >= 0 && model.Tick - transfer.Tick < 18;
@@ -609,23 +617,46 @@ namespace Etazh.Prototype
                 _floorStates[index].text = waiting > 0 ? $"Ждут {waiting}" : "";
         }
 
-        private void RefreshEventNotice(ShiftModel model, int floor, int waiting, PassengerKind kind)
+        private void RefreshEventNotice(ShiftModel model, int floor, int waiting)
         {
-            if (model.PartyApproachingAt(floor))
-                kind = PassengerKind.PartyGuest;
-            for (int i = 0; kind == PassengerKind.Resident && i < waiting; i++)
-                kind = model.WaitingPassengerAt(floor, i).Kind;
-
-            var notice = _eventNotices[floor - 1];
-            notice.text = model.Finished ? "" : kind switch
+            Label notice = _eventNotices[floor - 1];
+            string text = "";
+            if (!model.Finished && model.TryGetEventNotice(floor, out var upcoming))
             {
-                PassengerKind.Mover => "Переезд",
-                PassengerKind.PartyGuest => "Гости расходятся",
-                PassengerKind.Courier => $"Курьер · ждёт {ShiftRules.CourierPatienceTicks / ShiftRules.TicksPerSecond} с",
-                _ => ""
-            };
-            notice.style.display = notice.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                int seconds = (upcoming.Tick - model.Tick + ShiftRules.TicksPerSecond - 1) / ShiftRules.TicksPerSecond;
+                string prefix = (model.Upgrades & Upgrade.Radio) != 0 ? "Рация · " : "";
+                text = $"{prefix}{EventName(upcoming.Kind)} через {seconds} с";
+            }
+            else if (!model.Finished)
+            {
+                for (int i = 0; i < waiting; i++)
+                {
+                    var passenger = model.WaitingPassengerAt(floor, i);
+                    if (passenger.Kind == PassengerKind.Resident)
+                        continue;
+                    text = EventName(passenger.Kind);
+                    if (passenger.Kind == PassengerKind.Courier)
+                    {
+                        if ((model.Upgrades & Upgrade.Priority) != 0)
+                            text += " · приоритет";
+                        text += $" · {passenger.PatienceTicks / ShiftRules.TicksPerSecond} с";
+                    }
+                    if (passenger.Kind == PassengerKind.Mover && (model.Upgrades & Upgrade.Platform) != 0)
+                        text += " · платформа";
+                    break;
+                }
+            }
+            notice.text = text;
+            notice.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
+
+        private static string EventName(PassengerKind kind) => kind switch
+        {
+            PassengerKind.Mover => "Переезд",
+            PassengerKind.PartyGuest => "Гости",
+            PassengerKind.Courier => "Курьер",
+            _ => ""
+        };
 
         private void RefreshRiderPortraits(ShiftModel model, int floor)
         {
@@ -782,7 +813,7 @@ namespace Etazh.Prototype
             if (model.State == LiftState.DoorsOpen)
                 return "Двери открыты";
 
-            return "Выбери этаж";
+            return $"Лифт на {model.CurrentFloor}-м этаже";
         }
 
         private static VisualElement AddBox(VisualElement parent, string className)

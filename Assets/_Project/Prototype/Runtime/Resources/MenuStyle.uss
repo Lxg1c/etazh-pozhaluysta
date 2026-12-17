@@ -1,0 +1,103 @@
+.menu-theme {
+    --ink: #0c1930;
+    --panel: #152e49;
+    --line: #315a71;
+    --cream: #fff0cc;
+    --gold: #ffc257;
+    --mint: #72e6d1;
+    --soft: #b6d6de;
+}
+.menu-frame {
+    background-color: var(--ink);
+    border-width: 4px 4px 8px;
+    border-color: #61d3c8 #24637b #153a54 #388599;
+    border-radius: 9px;
+    padding: 28px 32px 32px;
+    color: var(--cream);
+}
+.frame-bolt {
+    position: absolute;
+    width: 8px; height: 8px;
+    background-color: #e8ab57;
+    border-width: 2px;
+    border-color: #ffe09a #ae713e #875337 #d69548;
+}
+.frame-bolt.tl, .frame-bolt.tr { top: 9px; }
+.frame-bolt.bl, .frame-bolt.br { bottom: 9px; }
+.frame-bolt.tl, .frame-bolt.bl { left: 9px; }
+.frame-bolt.tr, .frame-bolt.br { right: 9px; }
+.menu-heading {
+    font-size: 24px;
+    color: var(--cream);
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+    margin: 0 0 20px;
+    padding: 0;
+    text-shadow: 0 3px 0 #020b19;
+}
+.lobby-banner {
+    height: 144px;
+    flex-shrink: 0;
+    margin: 0 0 20px;
+    overflow: hidden;
+    border-radius: 4px;
+    border-width: 3px;
+    border-color: #030e20 #19344a #37677a #030e20;
+    justify-content: center;
+    align-items: flex-start;
+}
+.lobby-crop {
+    position: absolute;
+    width: 1003px; height: 565px;
+    right: 0; bottom: -50px;
+    background-size: 100% 100%;
+}
+.lobby-crop.rain-window { bottom: -285px; }
+.lobby-banner .menu-heading {
+    margin: 0;
+    padding: 15px 20px 14px;
+    background-color: rgba(6, 18, 38, 0.91);
+    border-left-width: 5px;
+    border-color: var(--gold);
+}
+.menu-key {
+    height: 57px;
+    flex-shrink: 0;
+    margin: 12px 0 0;
+    padding: 2px 6px 0;
+    -unity-text-align: middle-center;
+    -unity-font-style: normal;
+    font-size: 16px;
+    color: var(--cream);
+    border-radius: 5px;
+    border-width: 3px 3px 6px;
+    border-color: #46809a #2c526e #0c263f #33617c;
+    background-color: #1b3856;
+}
+.menu-key.primary {
+    color: #242135;
+    border-color: #ffe6a1 #e19538 #a55829 #f6aa45;
+    background-color: var(--gold);
+}
+.menu-key:focus, .menu-key:hover {
+    color: #fff7db;
+    background-color: #22506a;
+    border-color: #9af9df #58b6bc #277283 #58b6bc;
+}
+.menu-key.primary:focus, .menu-key.primary:hover {
+    color: #261e32;
+    background-color: #ffd578;
+    border-color: #fff2c6 #ffc458 #c97b35 #ffc458;
+}
+.menu-key:active, .menu-key.primary:active {
+    background-color: #5fd6c9;
+    color: #0b1c34;
+    border-color: #358397;
+    border-width: 5px 3px 3px;
+}
+.menu-key:disabled {
+    border-color: #233e55;
+    background-color: #112338;
+    color: #a7bacc;
+    opacity: 1;
+}

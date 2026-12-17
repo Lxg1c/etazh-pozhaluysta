@@ -25,13 +25,14 @@ namespace Etazh.Prototype
         private double _catStartedAt;
         private bool _fullscreen;
 
-        public MainMenuView(VisualElement root, Texture2D background, Action start, Action quit)
+        public MainMenuView(VisualElement root, Texture2D background, Action start, Action quit, Action career)
         {
             _screen = new VisualElement { name = "main-menu" };
             _screen.AddToClassList("main-menu-screen");
             _screen.style.backgroundImage = background;
             _screen.styleSheets.Add(Resources.Load<StyleSheet>("MainMenu"));
-            _screen.style.unityFont = Resources.Load<Font>("Fonts/PressStart2P-Regular");
+            MenuStyle.Apply(_screen);
+            _screen.style.unityFontDefinition = FontDefinition.FromFont(Resources.Load<Font>("Fonts/LiberationSans"));
             root.Add(_screen);
 
             _catFrames = Resources.LoadAll<Sprite>("Menu/LobbyCat");
@@ -65,23 +66,24 @@ namespace Etazh.Prototype
             AddTitle(canvas, "ПОЖАЛУЙСТА", "main-menu-title-second");
             _main = new VisualElement();
             _main.AddToClassList("main-menu-actions");
+            MenuStyle.Frame(_main);
             canvas.Add(_main);
-            _start = AddButton(_main, "НАЧАТЬ СМЕНУ", "main-menu-start", start);
+            _start = AddButton(_main, "КАРЬЕРА", "main-menu-career", career, true);
+            AddButton(_main, "НА РЕКОРД", "main-menu-start", start);
             _settingsButton = AddButton(_main, "НАСТРОЙКИ", "main-menu-settings", ShowSettings);
 #if !UNITY_WEBGL
             AddButton(_main, "ВЫХОД", "main-menu-quit", quit);
 #endif
 
             _settings = new VisualElement { name = "main-menu-options" };
-            _settings.AddToClassList("main-menu-actions");
+            _settings.AddToClassList("settings-panel");
+            MenuStyle.Frame(_settings);
             canvas.Add(_settings);
-            var displayLabel = new Label("РЕЖИМ ЭКРАНА");
-            displayLabel.AddToClassList("main-menu-setting-label");
-            _settings.Add(displayLabel);
-            _displayMode = AddButton(_settings, "", "main-menu-display", ToggleFullscreen);
+            MenuStyle.Banner(_settings, "НАСТРОЙКИ", true);
             _volume = new VolumeControl("main-menu-volume");
             _settings.Add(_volume);
-            AddButton(_settings, "НАЗАД", "main-menu-back", () => CloseSettings(_settingsButton));
+            _displayMode = AddButton(_settings, "", "main-menu-display", ToggleFullscreen);
+            AddButton(_settings, "НАЗАД", "main-menu-back", () => CloseSettings(_settingsButton), true);
             _screen.RegisterCallback<NavigationCancelEvent>(evt =>
             {
                 if (_settings.style.display != DisplayStyle.Flex)
@@ -175,20 +177,16 @@ namespace Etazh.Prototype
         private static void AddTitle(VisualElement canvas, string text, string className)
         {
             var title = new Label(text) { pickingMode = PickingMode.Ignore };
+            MenuStyle.Pixel(title);
             title.AddToClassList("main-menu-title");
             title.AddToClassList(className);
             canvas.Add(title);
         }
 
-        private static Button AddButton(VisualElement parent, string text, string name, Action action)
+        private static Button AddButton(VisualElement parent, string text, string name, Action action, bool primary = false)
         {
-            var button = new Button(action) { name = name, text = text };
-            button.AddToClassList("main-menu-button");
-            var cursor = new Label("▶") { pickingMode = PickingMode.Ignore };
-            cursor.AddToClassList("main-menu-cursor");
-            button.Add(cursor);
+            Button button = MenuStyle.Key(parent, name, text, action, primary);
             button.RegisterCallback<PointerEnterEvent>(_ => button.Focus());
-            parent.Add(button);
             return button;
         }
     }

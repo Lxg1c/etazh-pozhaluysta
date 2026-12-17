@@ -1,38 +1,32 @@
 .volume-control {
-    margin: 4px 0 16px;
-    padding: 10px 14px;
-    background-color: #112238;
-    border-color: #3bc0b7;
+    margin: 0 0 6px;
+    padding: 14px 18px 10px;
+    background-color: #071529;
+    border-radius: 4px;
     border-width: 2px;
-    border-radius: 5px;
-    color: #ffedbd;
+    border-color: #050f21 #1e3952 #365873 #12263a;
 }
-
-.volume-control .volume-label {
-    margin: 0 0 5px;
-    font-size: 14px;
+.volume-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
 }
-
-.volume-control .unity-base-slider {
-    margin: 0;
-    min-height: 28px;
-}
-
+.volume-control .volume-label { margin: 0; padding: 0; font-size: 13px; color: #ffecc1; }
+.volume-control .volume-value { color: #76e3d1; }
+.volume-control .unity-base-slider { margin: 0; min-height: 31px; }
 .volume-control .unity-base-slider__tracker {
-    height: 6px;
-    background-color: #2b546a;
+    height: 10px;
+    background-color: #26465f;
     border-width: 0;
+    border-radius: 0;
 }
-
+.volume-control .volume-fill { height: 100%; background-color: #45beba; }
 .volume-control .unity-base-slider__dragger {
-    width: 14px;
-    height: 18px;
-    border-width: 2px;
-    border-color: #936226;
-    border-radius: 3px;
+    width: 20px; height: 25px;
+    border-width: 3px;
+    border-color: #fff0ae #efa846 #bf712a #f4ac43;
+    border-radius: 2px;
     background-color: #ffbd3a;
 }
-
-.volume-control .unity-base-slider:focus .unity-base-slider__dragger {
-    border-color: #fff0c9;
-}
+.volume-control .unity-base-slider:focus .unity-base-slider__dragger { border-color: #fff0c9; }

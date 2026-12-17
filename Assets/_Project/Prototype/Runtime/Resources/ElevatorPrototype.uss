@@ -122,89 +122,56 @@
 .button-state { color: #c2deda; font-size: 14px; margin-left: 5px; }
 .destination .button-state { color: #ffcc85; }
 .status { height: 26px; color: #cfddd8; margin: 8px 0 0; font-size: 15px; }
-.footer {
-    margin-top: 11px;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
-.summary { font-size: 15px; color: #d3e0dd; margin-left: 0; }
-.shift-hint {
-    min-height: 25px;
-    flex-shrink: 0;
-    margin: 5px 0 0;
-    padding: 4px 8px;
-    background-color: #112238;
-    color: #badad6;
-    font-size: 14px;
-    white-space: normal;
-}
-.shift-hint.hint-event {
-    border-left-width: 3px;
-    border-left-color: #ffbd3a;
-    color: #ffe6a7;
-}
 .pause-button {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
     flex-shrink: 0;
-    margin: 0;
-    padding: 4px 11px;
-    border-width: 2px;
-    border-color: #3bc0b7;
-    border-radius: 5px;
-    background-color: #112238;
-    color: #ffedbd;
-    font-size: 15px;
+    margin: 0 0 0 7px;
+    width: 62px;
+    height: 100%;
+    padding: 0;
+    border-radius: 6px;
+    background-color: #1b3856;
+    border-color: #46809a #2c526e #0c263f #33617c;
+    border-width: 3px 3px 5px;
 }
-.pause-button:hover, .pause-button:focus {
-    border-color: #ffbd3a;
-    background-color: #203449;
-}
-.card.pause-card {
-    width: 380px;
-    max-width: 90%;
-    border-width: 3px;
-    border-radius: 7px;
-    border-color: #3bc0b7;
-    background-color: #0d1833;
-}
-.pause-title {
-    margin: 0 0 10px;
-    color: #ffedbd;
-    font-size: 25px;
-    -unity-font-style: bold;
-}
-.pause-resume { align-self: flex-start; padding: 8px 20px; }
+.pause-bar { width: 7px; height: 23px; margin: 0 3px; background-color: #ffdd95; }
+.pause-button:focus, .pause-button:hover { border-color: #ffc257; background-color: #22506a; }
+.pause-button:active { background-color: #14324b; }
 .overlay {
     position: absolute;
     left: 0; right: 0; top: 0; bottom: 0;
     align-items: center;
     justify-content: center;
-    background-color: rgba(3, 12, 19, 0.79);
+    background-color: rgba(3, 10, 28, 0.76);
 }
-.card {
-    width: 500px;
-    padding: 29px 31px 30px;
-    border-top-width: 3px;
-    border-top-color: #fec381;
-    background-color: #19313d;
+.pause-card { width: 490px; max-width: 95%; }
+.card { width: 580px; max-width: 95%; }
+.card-body {
+    font-size: 19px;
+    color: #d3e6e9;
+    margin: 0 0 12px;
+    white-space: normal;
+    -unity-text-align: middle-center;
 }
-.card-title { font-size: 34px; margin: 0 0 14px; -unity-font-style: bold; }
-.card-body { color: #c5d9d7; font-size: 17px; white-space: normal; margin: 0 0 18px; }
-.start {
-    align-self: flex-start;
-    margin: 0;
-    padding: 9px 20px;
-    border-width: 2px;
-    border-color: #e7ae6b;
-    border-radius: 0;
-    color: #292c2a;
-    background-color: #f6c07b;
-    font-size: 17px;
-    -unity-font-style: bold;
+.result-scores {
+    flex-direction: row;
+    background-color: #071224;
+    border-bottom-width: 3px;
+    border-color: #2b536e;
+    padding: 18px 0;
+    margin-bottom: 20px;
 }
-.start:hover { background-color: #ffdb9d; }
-.return-to-menu { margin-top: 9px; }
-
+.result-column { width: 50%; align-items: center; }
+.result-caption { font-size: 14px; color: #80ddd0; }
+.result-value { font-size: 26px; margin-top: 12px; color: #ffc257; }
+.menu-key.leave-shift { color: #ffb799; }
+.menu-key.leave-shift:hover, .menu-key.leave-shift:focus {
+    color: #fff0cc;
+    background-color: #633543;
+    border-color: #ed956f;
+}
 
 /* Approaching passengers and the two cabin limits. */
 .building-title { padding-right: 26px; }
@@ -268,7 +235,7 @@
 .art-screen .header {
     align-self: center;
     align-items: stretch;
-    height: 55px;
+    height: 68px;
     flex-shrink: 0;
     padding: 0;
     margin: 0 0 6px;
@@ -284,28 +251,66 @@
     flex-direction: row;
     align-items: center;
     flex-grow: 1;
+    flex-basis: 0;
     min-width: 0;
 }
 .art-screen .clock, .art-screen .score, .art-record {
-    flex-direction: row;
     align-items: center;
     justify-content: center;
     flex-grow: 1;
-    width: auto;
+    flex-basis: 0;
     min-width: 0;
-    margin-right: 0;
-    padding: 0 5px;
+    margin: 0;
+    padding: 0 4px;
 }
-.art-screen .clock-value { font-size: 22px; color: #fff0d2; margin: 0; }
+.art-screen .clock { flex-grow: 1.24; }
+.art-screen .clock-value, .art-screen .score-value { font-size: 19px; color: #fff0d2; margin: 8px 0 0; }
 .art-screen .shift-track { display: none; }
-.art-screen .score, .art-record { border-left-width: 2px; border-left-color: #3d9db0; }
-.art-screen .score-value { font-size: 18px; color: #fff0d2; margin: 0 0 0 5px; }
-.art-screen .art-counters .muted { font-size: 12px; color: #fff0d2; margin: 0; }
-.art-screen .satisfaction {
+.art-screen .score, .art-record { border-left-width: 2px; border-left-color: #315a71; }
+.art-screen .art-counters .muted { font-size: 10px; color: #8eddd1; margin: 0; }
+.task-panel {
+    width: 25%;
+    padding: 0 13px;
+    margin-left: 7px;
+    justify-content: center;
+    background-color: #19263e;
+    border-radius: 8px;
+    border-width: 3px;
+    border-color: #ce9140;
+}
+.task-row, .mood-row {
     flex-direction: row;
     align-items: center;
-    margin-left: 8px;
-    padding: 0 9px;
+    justify-content: space-between;
+}
+.task-name {
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: #ffebc1;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    flex-shrink: 1;
+}
+.shift-task { font-size: 14px; color: #ffc257; margin: 0 0 0 6px; flex-shrink: 0; }
+.task-track { margin-top: 6px; height: 8px; background-color: #394660; }
+.task-fill { height: 100%; background-color: #ffc257; }
+.task-panel.done, .art-screen .satisfaction.bonus-active { border-color: #72e6d1; background-color: #10363f; }
+.done .task-fill { background-color: #72e6d1; }
+.done .shift-task, .bonus-active .patience-bonus { color: #80ffe1; }
+.art-screen .satisfaction {
+    width: 20%;
+    justify-content: center;
+    margin-left: 7px;
+    padding: 0 10px;
+}
+.patience-bonus {
+    margin: 5px 0 0;
+    padding: 0;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: #b6d6de;
 }
 .art-screen .satisfaction-value { font-size: 14px; color: #fff0d2; margin: 0; flex-shrink: 0; }
 .art-screen .satisfaction-track {
@@ -352,6 +357,7 @@
     font-size: 12px;
     color: #ffce68;
 }
+.art-lift-direction.boost { color: #72e6d1; }
 .art-landing-light {
     position: absolute;
     right: 2%;
@@ -439,7 +445,7 @@
 .art-floor-info .passenger-reward { flex-shrink: 0; margin-left: 2px; }
 .art-capacity {
     flex-direction: row;
-    width: 32%;
+    width: 27%;
     margin-left: 7px;
 }
 .art-weight, .art-space {
@@ -450,10 +456,32 @@
 }
 .art-space { margin-left: 6px; }
 .art-screen .capacity-label { font-size: 9px; color: #fff0d2; margin: 0 0 4px; }
+.art-screen .art-weight { flex-grow: 1.25; }
+.art-screen .compact-header .clock-value, .art-screen .compact-header .score-value { font-size: 14px; }
+.art-screen .compact-header .art-counters .muted { font-size: 9px; }
+.art-screen .compact-header .capacity-label { font-size: 7px; }
+.compact-header .art-capacity { width: 29%; }
+.compact-header .task-panel { padding: 0 7px; width: 24%; }
+.compact-header .task-name { font-size: 14px; }
+.compact-header .shift-task { font-size: 11px; }
+.compact-header .patience-bonus { font-size: 12px; }
+.art-screen .compact-header .satisfaction-value { font-size: 11px; }
+.compact-header .pause-button { width: 48px; }
+.compact-rail .art-floor-button .button-number {
+    width: 34px;
+    height: 36px;
+    margin-right: 4px;
+    font-size: 20px;
+}
+.compact-rail .art-rider-face { width: 15px; height: 13px; }
+.compact-rail .art-floor-info .queue { font-size: 11px; }
+.compact-rail .art-floor-info .passenger-card { padding: 0 1px; margin: 0 2px 0 0; }
+.compact-rail .art-floor-info .passenger-reward { margin-left: 1px; }
+.compact-rail .art-floor-info .passenger-load, .compact-rail .art-floor-info .passenger-reward {
+    font-size: 9px;
+    padding: 0;
+}
 .art-screen .capacity-track { height: 9px; background-color: #21374e; border-width: 1px; border-color: #54a9ac; }
 .art-screen .capacity-fill { height: 7px; }
 .art-weight .capacity-fill { background-color: #ffb833; }
 .art-space .capacity-fill { background-color: #5bebf4; }
-.art-screen .footer { margin-top: 6px; }
-.art-screen .status { margin: 0; height: auto; font-size: 14px; color: #8edcd0; }
-.art-screen .phase { font-size: 11px; margin: 0; }

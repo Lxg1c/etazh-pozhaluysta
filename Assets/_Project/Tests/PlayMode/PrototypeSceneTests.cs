@@ -281,6 +281,195 @@ namespace Etazh.Prototype.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator OldEquipmentIsRefundedOnceAndLiftLevelsAreIndependentOfSlots()
+        {
+            const string key = "Etazh.Career.v1";
+            bool existed = PlayerPrefs.HasKey(key);
+            string original = PlayerPrefs.GetString(key);
+            try
+            {
+                // Owned engine, radio, old cabin and cables. Both retained modules are fitted.
+                PlayerPrefs.SetString(key, "{\"Completed\":1,\"Missions\":1,\"Money\":100,\"Owned\":29,\"Installed\":17}");
+                yield return OpenScene("ElevatorGame");
+                var root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("shop-message").text, Does.Contain("1430"));
+                Assert.That(root.Q<Label>("career-money").text, Is.EqualTo("1530 Р."));
+                yield return OpenScene("ElevatorGame");
+                root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("shop-message").text, Does.Not.Contain("Возврат"));
+                Assert.That(root.Q<Label>("career-money").text, Is.EqualTo("1530 Р."));
+                Assert.That(root.Q<Button>("shop-Platform").enabledSelf, Is.False);
+                Submit(root.Q<Button>("lift-upgrade"));
+                Assert.That(root.Q<Label>("module-slots").text, Does.Contain("2 / 2"));
+                Assert.That(root.Q<Label>("lift-weight").text, Does.StartWith("500 кг"));
+                Submit(root.Q<Button>("shop-Engine"));
+                Submit(root.Q<Button>("shop-Platform"));
+                Assert.That(root.Q<Label>("career-tip").text, Does.Contain("2 места"));
+                yield return OpenScene("ElevatorGame");
+                root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("career-money").text, Is.EqualTo("580 Р."));
+                Assert.That(root.Q<Button>("shop-Platform").text, Is.EqualTo("Снять"));
+                Assert.That(root.Q<Button>("shop-Radio").text, Is.EqualTo("Снять"));
+                Assert.That(root.Q<Button>("lift-upgrade").enabledSelf, Is.False);
+                Submit(root.Q<Button>("career-start"));
+                Assert.That(root.Q<Label>("capacity-weight").text, Does.Contain("/ 500"));
+                Assert.That(root.Q<Label>("capacity-space").text, Does.Contain("/ 5"));
+                Submit(root.Q<Button>("pause-shift"));
+                Submit(root.Q<Button>("pause-return-to-menu"));
+                Submit(root.Q<Button>("confirm-return-to-menu"));
+                Submit(root.Q<Button>("main-menu-start"));
+                Assert.That(root.Q<Label>("capacity-weight").text, Does.Contain("/ 400"));
+                Assert.That(root.Q<Label>("capacity-space").text, Does.Contain("/ 4"));
+            }
+            finally
+            {
+                if (existed)
+                    PlayerPrefs.SetString(key, original);
+                else
+                    PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CareerPaysSavesAndKeepsTheRecordModeSeparate()
+        {
+            const string key = "Etazh.Career.v1";
+            bool existed = PlayerPrefs.HasKey(key);
+            string original = PlayerPrefs.GetString(key);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                yield return OpenScene("ElevatorGame");
+                var root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                yield return null;
+                Assert.That(root.Q<Label>("career-day").text, Is.EqualTo("Первый день"));
+                Assert.That(root.Q<Button>("shop-Radio").enabledSelf, Is.False);
+                Submit(root.Q<Button>("career-start"));
+                Assert.That(root.Q<Label>("shift-task").text, Does.Contain("0/30"));
+                Assert.That(root.Q("shift-hint"), Is.Null);
+                Assert.That(root.Q(className: "footer"), Is.Null);
+                var header = root.Q(className: "header");
+                Assert.That(header.Contains(root.Q("shift-task")), Is.True);
+                Assert.That(header.Contains(root.Q("pause-shift")), Is.True);
+                Assert.That(root.Q<Label>("patience-bonus").text, Does.Contain("75%"));
+                var controller = Object.FindAnyObjectByType<PrototypeController>();
+                var model = (ShiftModel)typeof(PrototypeController)
+                    .GetField("_model", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(controller);
+                while (model.Tick < ShiftRules.ApproachTicks)
+                    model.Advance();
+                float firstCallDeadline = Time.realtimeSinceStartup + 3;
+                while (!root.Q<Button>("select-5").ClassListContains("destination") && Time.realtimeSinceStartup < firstCallDeadline)
+                    yield return null;
+                Assert.That(root.Q<Button>("select-5").ClassListContains("destination"), Is.True);
+                Assert.That(root.Q("shift-hint"), Is.Null);
+                bool sawBonus = false;
+                while (model.Tick < ShiftRules.ShiftTicks - 1)
+                {
+                    if (model.Direction == 0)
+                    {
+                        model.TrySelectFloor(model.CurrentFloor == 1 ? 5 : 1);
+                        for (int floor = 2; floor <= 4; floor++)
+                            model.TrySelectFloor(floor);
+                    }
+                    model.Advance();
+                    if (!sawBonus && model.Satisfaction >= ShiftRules.PatienceBonusThreshold)
+                    {
+                        float bonusDeadline = Time.realtimeSinceStartup + 2;
+                        var bonus = root.Q<Label>("patience-bonus");
+                        while (bonus.text != "Терпение +5 с" && Time.realtimeSinceStartup < bonusDeadline)
+                            yield return null;
+                        Assert.That(bonus.text, Is.EqualTo("Терпение +5 с"));
+                        sawBonus = true;
+                    }
+                }
+                Assert.That(sawBonus, Is.True);
+                float deadline = Time.realtimeSinceStartup + 3;
+                while (root.Q<Button>("career-next") == null && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(root.Q<Label>("career-earned").text, Is.EqualTo($"+{new PaySlip(model).Total} Р."));
+                Submit(root.Q<Button>("career-next"));
+                Submit(root.Q<Button>("shop-Radio"));
+                string balance = root.Q<Label>("career-money").text;
+                Assert.That(root.Q<Button>("shop-Radio").text, Is.EqualTo("Снять"));
+                yield return OpenScene("ElevatorGame");
+                root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("career-money").text, Is.EqualTo(balance));
+                Assert.That(root.Q<Label>("career-day").text, Is.EqualTo("Переезд"));
+                Assert.That(root.Q<Button>("shop-Radio").text, Is.EqualTo("Снять"));
+                Submit(root.Q<Button>("career-start"));
+                controller = Object.FindAnyObjectByType<PrototypeController>();
+                model = (ShiftModel)typeof(PrototypeController)
+                    .GetField("_model", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(controller);
+                while (model.Tick < 279)
+                    model.Advance();
+                deadline = Time.realtimeSinceStartup + 3;
+                while (!root.Q<Label>("floor-event-1").text.Contains("Рация") && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(root.Q<Label>("floor-event-1").text, Does.Contain("Переезд через"));
+                Submit(root.Q<Button>("pause-shift"));
+                Submit(root.Q<Button>("pause-return-to-menu"));
+                Submit(root.Q<Button>("confirm-return-to-menu"));
+                Submit(root.Q<Button>("main-menu-start"));
+                Assert.That(root.Q(className: "task-panel").style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(root.Q<Label>("record").text, Is.EqualTo("0"));
+            }
+            finally
+            {
+                if (existed)
+                    PlayerPrefs.SetString(key, original);
+                else
+                    PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsPauseAndResultsUseTheSameMenuAndReturnToLobby()
+        {
+            yield return OpenScene("ElevatorGame");
+            var root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(root.Q<Button>("main-menu-settings"));
+            yield return null;
+            var volume = root.Q<SliderInt>("main-menu-volume");
+            Assert.That(volume.worldBound.width, Is.GreaterThan(0));
+            Assert.That(root.Q<Button>("main-menu-back").ClassListContains("primary"), Is.True);
+            Submit(root.Q<Button>("main-menu-back"));
+            Submit(root.Q<Button>("main-menu-start"));
+            Submit(root.Q<Button>("pause-shift"));
+            yield return null;
+            yield return null;
+            var resume = root.Q<Button>("resume-shift");
+            var exit = root.Q<Button>("pause-return-to-menu");
+            Assert.That(resume.worldBound.width, Is.GreaterThan(0));
+            Assert.That(exit.worldBound.width, Is.EqualTo(resume.worldBound.width).Within(1));
+            Assert.That(root.Q<SliderInt>("pause-volume").value, Is.EqualTo(volume.value));
+            Assert.That(root.Q("shift-hint"), Is.Null);
+            Assert.That(root.Q(className: "footer"), Is.Null);
+            Submit(resume);
+            var controller = Object.FindAnyObjectByType<PrototypeController>();
+            var model = (ShiftModel)typeof(PrototypeController)
+                .GetField("_model", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(controller);
+            while (model.Tick < ShiftRules.ShiftTicks - 1)
+                model.Advance();
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (!model.Finished && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return null;
+            Assert.That(model.Finished, Is.True);
+            Assert.That(root.Q<Button>("start-shift").ClassListContains("primary"), Is.True);
+            var back = root.Q<Button>("return-to-menu");
+            back.Focus();
+            Submit(back);
+            Assert.That(root.Q("main-menu").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+        }
+
         private static IEnumerator OpenScene(string name = "ElevatorPrototype")
         {
             AsyncOperation load = SceneManager.LoadSceneAsync(name);

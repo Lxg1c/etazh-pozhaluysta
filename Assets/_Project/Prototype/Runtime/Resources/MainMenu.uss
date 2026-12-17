@@ -20,7 +20,7 @@
 
 .main-menu-title {
     position: absolute;
-    left: 40px;
+    left: 56px;
     margin: 0;
     padding: 0;
     color: #ffedbd;
@@ -29,57 +29,16 @@
     -unity-text-outline-color: #0c282d;
 }
 
-.main-menu-title-first { top: 72px; font-size: 62px; }
-.main-menu-title-second { top: 161px; font-size: 47px; }
+.main-menu-title-first { top: 70px; text-shadow: 0 6px 0 #092037; font-size: 62px; }
+.main-menu-title-second { top: 155px; text-shadow: 0 5px 0 #092037; font-size: 47px; }
 
-.main-menu-actions {
+.main-menu-actions, .settings-panel {
     position: absolute;
-    top: 296px;
-    left: 58px;
-    width: 378px;
+    top: 265px;
+    left: 56px;
+    width: 444px;
 }
-
-.main-menu-setting-label {
-    position: absolute;
-    top: -29px;
-    margin: 0;
-    color: #ffedbd;
-    font-size: 15px;
-}
-
-.main-menu-button {
-    height: 70px;
-    margin: 0 0 24px;
-    padding: 0;
-    background-color: #112238;
-    border-color: #3bc0b7;
-    border-width: 3px;
-    border-radius: 5px;
-    color: #fff0c9;
-    font-size: 24px;
-    -unity-font-style: normal;
-    -unity-text-align: middle-center;
-}
-
-.main-menu-button:hover, .main-menu-button:focus {
-    border-color: #ffbe3a;
-    background-color: #182636;
-}
-
-.main-menu-button:active { background-color: #2a3544; }
-
-.main-menu-cursor {
-    position: absolute;
-    left: 14px;
-    top: 0;
-    bottom: 0;
-    margin: 0;
-    font-size: 20px;
-    -unity-text-align: middle-left;
-    color: #ffbd29;
-    visibility: hidden;
-}
-
-.main-menu-button:hover .main-menu-cursor, .main-menu-button:focus .main-menu-cursor {
-    visibility: visible;
-}
+.main-menu-actions.menu-frame { padding: 16px 30px 28px; }
+.main-menu-actions .menu-key { height: 65px; font-size: 20px; }
+.settings-panel { top: 239px; width: 490px; }
+.settings-panel .lobby-banner { height: 108px; }

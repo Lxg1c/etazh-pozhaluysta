@@ -15,6 +15,8 @@ namespace Etazh.Prototype
         private PrototypeView _view;
         private VisualElement _hudRoot;
         private MainMenuView _mainMenu;
+        private CareerView _careerView;
+        private Career _career;
         private ShiftModel _model;
         private bool _active;
         private bool _paused;
@@ -39,7 +41,9 @@ namespace Etazh.Prototype
             PositionPresentation();
             if (menuBackground != null)
             {
-                _mainMenu = new MainMenuView(root, menuBackground, StartShift, QuitGame);
+                _career = CareerSave.Load(out int refund);
+                _careerView = new CareerView(root, menuBackground, _artwork, _career, StartWorkDay, ShowMainMenu, refund);
+                _mainMenu = new MainMenuView(root, menuBackground, StartShift, QuitGame, OpenCareer);
                 ShowMainMenu();
             }
             else
@@ -89,14 +93,7 @@ namespace Etazh.Prototype
                 select.performed += _ => SelectFloor(destination);
             }
 
-            InputAction start = _keyboard.AddAction("StartShift", InputActionType.Button);
-            start.AddBinding("<Keyboard>/enter");
-            start.AddBinding("<Keyboard>/numpadEnter");
-            start.performed += _ =>
-            {
-                if (_mainMenu?.IsVisible != true)
-                    StartShift();
-            };
+            // UI Toolkit submits the focused menu button on Enter.
             InputAction pause = _keyboard.AddAction("Pause", InputActionType.Button);
             pause.AddBinding("<Keyboard>/escape");
             pause.performed += _ => TogglePause();
@@ -108,9 +105,26 @@ namespace Etazh.Prototype
             if (_active)
                 return;
 
-            var schedule = ShiftRules.CreateSchedule();
-            _model = new ShiftModel(schedule);
-            _view.PrepareShiftHints(schedule);
+            Begin(new ShiftModel(ShiftRules.CreateSchedule()));
+        }
+
+        private void OpenCareer()
+        {
+            _mainMenu.Hide();
+            _careerView.ShowDay();
+        }
+
+        private void StartWorkDay()
+        {
+            if (!_active)
+                Begin(_career.BeginShift());
+        }
+
+        private void Begin(ShiftModel shift)
+        {
+            _model = shift;
+            _careerView?.Hide();
+            _view.PrepareShift(shift);
             _active = true;
             _elapsed = 0;
             _mainMenu?.Hide();
@@ -122,6 +136,8 @@ namespace Etazh.Prototype
 
         private void ShowMainMenu()
         {
+            _career?.Abandon();
+            _careerView?.Hide();
             _active = false;
             if (_paused)
             {
@@ -167,8 +183,18 @@ namespace Etazh.Prototype
             if (_model.Finished)
             {
                 _active = false;
-                _best = _best.HasValue ? Math.Max(_best.Value, _model.Score) : _model.Score;
-                _view.ShowResults(_model, _best.Value);
+                if (_model.Day != 0)
+                {
+                    PaySlip pay = _career.Finish(_model);
+                    CareerSave.Store(_career);
+                    _hudRoot.style.display = DisplayStyle.None;
+                    _careerView.ShowResults(_model, pay);
+                }
+                else
+                {
+                    _best = _best.HasValue ? Math.Max(_best.Value, _model.Score) : _model.Score;
+                    _view.ShowResults(_model, _best.Value);
+                }
             }
 
             Refresh();
@@ -181,7 +207,7 @@ namespace Etazh.Prototype
             double partialTick = _active ? _elapsed / TickDuration : 0;
             bool moving = _model.State == LiftState.Moving && !_model.Finished;
             _view.PositionCabin(_model.LiftPosition(partialTick), moving,
-                moving && _model.TargetFloor > _model.CurrentFloor);
+                moving && _model.TargetFloor > _model.CurrentFloor, _model.EngineBoost);
             if (_artwork != null)
                 _artwork.Draw(_model, partialTick);
         }
