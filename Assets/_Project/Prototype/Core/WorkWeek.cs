@@ -21,12 +21,19 @@ namespace Etazh.Prototype
         public const int AssignmentPay = 150;
         public const int NoticeSeconds = 12;
         public const int EnginePassengers = 4;
-        public const int EngineTravelTicks = 10;
+        public const int EngineSavingTicks = 2;
+        public const int CourierWeightKg = 50;
+        public const int CourierSpace = 1;
+        public const int ReserveSeconds = 12;
         public const int FastStopTicks = 6;
         public const int PlatformSpace = 2;
         public const Upgrade All = Upgrade.Engine | Upgrade.Doors | Upgrade.Platform | Upgrade.Priority | Upgrade.Radio;
 
         private static readonly int[] LevelPrices = { 600, 1400, 2800 };
+        private static readonly int[] SpeedPrices = { 500, 1200, 2400 };
+        public static int MaxSpeedLevel => SpeedPrices.Length + 1;
+        public static int? NextSpeedPrice(int level) => level == MaxSpeedLevel ? null : SpeedPrices[level - 1];
+        public static int TravelTicks(int speedLevel) => ShiftRules.TravelTicksPerFloor - (speedLevel - 1);
         public static int MaxLevel => LevelPrices.Length + 1;
         public static int? NextLevelPrice(int level) => level == MaxLevel ? null : LevelPrices[level - 1];
         public static int WeightLimit(int level) => ShiftRules.MaximumWeightKg + (level - 1) * 100;
@@ -78,7 +85,7 @@ namespace Etazh.Prototype
             void Move(int second, int to) => calls.Add(new PassengerCall(second * ShiftRules.TicksPerSecond,
                 1, to, 100, 3, PassengerKind.Mover));
             void Courier(int second, int to) => calls.Add(new PassengerCall(second * ShiftRules.TicksPerSecond,
-                1, to, 50, 1, PassengerKind.Courier));
+                1, to, CourierWeightKg, CourierSpace, PassengerKind.Courier));
             void Guests(int second)
             {
                 for (int i = 0; i < 3; i++)

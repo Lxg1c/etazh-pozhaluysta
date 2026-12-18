@@ -36,6 +36,8 @@ namespace Etazh.Prototype
         private readonly Label _space;
         private readonly VisualElement _weightFill;
         private readonly VisualElement _spaceFill;
+        private readonly VisualElement _weightReserve;
+        private readonly VisualElement _spaceReserve;
         private readonly VisualElement[] _approaching = new VisualElement[ShiftRules.FloorCount];
         private readonly VisualElement[] _waitingPeople = new VisualElement[ShiftRules.FloorCount];
         private readonly Label[] _transfers = new Label[ShiftRules.FloorCount];
@@ -185,8 +187,8 @@ namespace Etazh.Prototype
             if (_artMode)
             {
                 var capacity = AddBox(header, "art-capacity");
-                (_weight, _weightFill) = CreateMeter(AddBox(capacity, "art-weight"), "capacity-weight");
-                (_space, _spaceFill) = CreateMeter(AddBox(capacity, "art-space"), "capacity-space");
+                (_weight, _weightFill, _weightReserve) = CreateMeter(AddBox(capacity, "art-weight"), "capacity-weight");
+                (_space, _spaceFill, _spaceReserve) = CreateMeter(AddBox(capacity, "art-space"), "capacity-space");
                 ApplyDisplayFont(_weight);
                 ApplyDisplayFont(_space);
                 header.Add(_satisfactionMeter);
@@ -217,8 +219,8 @@ namespace Etazh.Prototype
                 _cabin = AddBox(floors, "cabin");
                 controls = AddBox(stage, "controls");
                 var capacity = AddBox(controls, "capacity");
-                (_weight, _weightFill) = CreateMeter(capacity, "capacity-weight");
-                (_space, _spaceFill) = CreateMeter(capacity, "capacity-space");
+                (_weight, _weightFill, _weightReserve) = CreateMeter(capacity, "capacity-weight");
+                (_space, _spaceFill, _spaceReserve) = CreateMeter(capacity, "capacity-space");
             }
             if (!_artMode)
             {
@@ -391,8 +393,11 @@ namespace Etazh.Prototype
             }
             string weight = _artMode ? "ВЕС" : "Вес";
             string space = _artMode ? "МЕСТО" : "Место";
-            SetMeter(_weight, _weightFill, $"{weight} {model.WeightKg} / {model.MaximumWeightKg} кг", model.WeightKg, model.MaximumWeightKg);
-            SetMeter(_space, _spaceFill, $"{space} {model.UsedSpace} / {model.MaximumSpaceUnits}", model.UsedSpace, model.MaximumSpaceUnits);
+            bool reserved = model.CourierReservation && model.CanFitCourier;
+            SetMeter(_weight, _weightFill, _weightReserve, $"{weight} {model.WeightKg} / {model.MaximumWeightKg} кг",
+                model.WeightKg, model.MaximumWeightKg, reserved ? WorkWeek.CourierWeightKg : 0);
+            SetMeter(_space, _spaceFill, _spaceReserve, $"{space} {model.UsedSpace} / {model.MaximumSpaceUnits}",
+                model.UsedSpace, model.MaximumSpaceUnits, reserved ? WorkWeek.CourierSpace : 0);
             _pause.SetEnabled(active);
 
             for (int floor = 1; floor <= ShiftRules.FloorCount; floor++)
@@ -637,8 +642,8 @@ namespace Etazh.Prototype
                     text = EventName(passenger.Kind);
                     if (passenger.Kind == PassengerKind.Courier)
                     {
-                        if ((model.Upgrades & Upgrade.Priority) != 0)
-                            text += " · приоритет";
+                        if (model.PrioritizeCouriers)
+                            text += model.CanFitCourier ? " · приоритет" : " · нет места";
                         text += $" · {passenger.PatienceTicks / ShiftRules.TicksPerSecond} с";
                     }
                     if (passenger.Kind == PassengerKind.Mover && (model.Upgrades & Upgrade.Platform) != 0)
@@ -646,6 +651,8 @@ namespace Etazh.Prototype
                     break;
                 }
             }
+            if (floor == 1 && model.CourierReservation && text.Length == 0)
+                text = model.CanFitCourier ? "Резерв для курьера" : "Курьеру не хватает места";
             notice.text = text;
             notice.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -764,17 +771,21 @@ namespace Etazh.Prototype
             return destinations.Length == 0 ? "—" : $"→ {destinations}";
         }
 
-        private static (Label Label, VisualElement Fill) CreateMeter(VisualElement parent, string name)
+        private static (Label Label, VisualElement Fill, VisualElement Reserve) CreateMeter(VisualElement parent, string name)
         {
             Label label = AddLabel(parent, "", "capacity-label");
             label.name = name;
             VisualElement track = AddBox(parent, "capacity-track");
-            return (label, AddBox(track, "capacity-fill"));
+            var reserve = AddBox(track, "capacity-reserve");
+            reserve.name = name + "-reserve";
+            return (label, AddBox(track, "capacity-fill"), reserve);
         }
 
-        private static void SetMeter(Label label, VisualElement fill, string value, int used, int limit)
+        private static void SetMeter(Label label, VisualElement fill, VisualElement reserve, string value,
+            int used, int limit, int reserved)
         {
             label.text = value;
+            reserve.style.width = Length.Percent(100f * Math.Min(reserved, limit - used) / limit);
             fill.style.width = Length.Percent(100f * used / limit);
             fill.EnableInClassList("full", used == limit);
         }

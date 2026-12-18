@@ -16,6 +16,7 @@ namespace Etazh.Prototype
             public Upgrade Installed;
             public int Missions;
             public int Level;
+            public int SpeedLevel;
         }
 
         internal static Career Load(out int refund)
@@ -38,7 +39,7 @@ namespace Etazh.Prototype
                     data.Installed &= ~(oldCabin | oldCables);
                 }
                 var career = new Career(data.Completed, data.Money + credit, data.Owned, data.Installed,
-                    data.Missions, data.Level == 0 ? 1 : data.Level);
+                    data.Missions, data.Level == 0 ? 1 : data.Level, data.SpeedLevel == 0 ? 1 : data.SpeedLevel);
                 refund = credit;
                 return career;
             }
@@ -54,7 +55,7 @@ namespace Etazh.Prototype
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(new Data
             {
                 Completed = career.Completed, Money = career.Money, Missions = career.Missions,
-                Owned = career.Owned, Installed = career.Installed, Level = career.Level
+                Owned = career.Owned, Installed = career.Installed, Level = career.Level, SpeedLevel = career.SpeedLevel
             }));
             PlayerPrefs.Save();
         }

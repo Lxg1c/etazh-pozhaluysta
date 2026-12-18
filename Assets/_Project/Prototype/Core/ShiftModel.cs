@@ -33,13 +33,16 @@ namespace Etazh.Prototype
         private int _satisfactionSum;
 
         public ShiftModel(IReadOnlyList<PassengerCall> schedule, Upgrade upgrades = Upgrade.None, int day = 0,
-            int level = 1)
+            int level = 1, int speedLevel = 1)
         {
             if (schedule == null)
                 throw new ArgumentNullException(nameof(schedule));
 
             if (level < 1 || level > WorkWeek.MaxLevel)
                 throw new ArgumentOutOfRangeException(nameof(level));
+            if (speedLevel < 1 || speedLevel > WorkWeek.MaxSpeedLevel)
+                throw new ArgumentOutOfRangeException(nameof(speedLevel));
+            SpeedLevel = speedLevel;
             MaximumWeightKg = WorkWeek.WeightLimit(level);
             MaximumSpaceUnits = WorkWeek.SpaceLimit(level);
             Day = day;
@@ -73,7 +76,30 @@ namespace Etazh.Prototype
         public int MaximumWeightKg { get; }
         public int MaximumSpaceUnits { get; }
         public bool EngineBoost => (Upgrades & Upgrade.Engine) != 0 && OnBoardCount >= WorkWeek.EnginePassengers;
-        private int TravelTicks => EngineBoost ? WorkWeek.EngineTravelTicks : ShiftRules.TravelTicksPerFloor;
+        public int SpeedLevel { get; }
+        public int TravelTicks => WorkWeek.TravelTicks(SpeedLevel) - (EngineBoost ? WorkWeek.EngineSavingTicks : 0);
+        public bool PrioritizeCouriers => (Upgrades & Upgrade.Priority) != 0 ||
+            (Goal == Assignment.Couriers && !GoalReached);
+        public bool CanFitCourier => MaximumSpaceUnits - UsedSpace >= WorkWeek.CourierSpace &&
+            MaximumWeightKg - WeightKg >= WorkWeek.CourierWeightKg;
+
+        // All scheduled couriers start in the lobby. Keep capacity on other floors as well.
+        public bool CourierReservation
+        {
+            get
+            {
+                if (!PrioritizeCouriers || Finished)
+                    return false;
+                foreach (var passenger in _waiting[0])
+                    if (passenger.Kind == PassengerKind.Courier)
+                        return true;
+                int deadline = Tick + WorkWeek.ReserveSeconds * ShiftRules.TicksPerSecond;
+                for (int i = _nextCall; i < _schedule.Count && _schedule[i].Tick <= deadline; i++)
+                    if (_schedule[i].Kind == PassengerKind.Courier && _schedule[i].Origin == 1)
+                        return true;
+                return false;
+            }
+        }
         private int StopTicks => (Upgrades & Upgrade.Doors) != 0 ? WorkWeek.FastStopTicks : ShiftRules.StopTicks;
         public int Tick { get; private set; }
         public int CurrentFloor { get; private set; } = 1;
@@ -268,7 +294,10 @@ namespace Etazh.Prototype
                     BeginTravel();
             }
 
+            bool heldForCourier = State != LiftState.Moving && CourierReservation;
             ExpireWaitingCalls();
+            if (heldForCourier && !CourierReservation)
+                TryBoardWhileStopped();
             int satisfactionChange = (Delivered - previousDelivered) * ShiftRules.SatisfactionPerDelivery
                 - (LeftByStairs - previousDepartures) * ShiftRules.SatisfactionLostPerDeparture;
             Satisfaction = Math.Clamp(Satisfaction + satisfactionChange, 0, ShiftRules.MaximumSatisfaction);
@@ -334,9 +363,17 @@ namespace Etazh.Prototype
         private int BoardWaitingPassengers()
         {
             List<PassengerCall> queue = _waiting[CurrentFloor - 1];
+            bool reserve = CourierReservation &&
+                !(CurrentFloor == 1 && queue.Exists(p => p.Kind == PassengerKind.Courier));
+            int freeWeight = MaximumWeightKg - WeightKg;
+            int freeSpace = MaximumSpaceUnits - UsedSpace;
+            if (reserve)
+            {
+                freeWeight = Math.Max(0, freeWeight - WorkWeek.CourierWeightKg);
+                freeSpace = Math.Max(0, freeSpace - WorkWeek.CourierSpace);
+            }
             IReadOnlyList<int> selected = BoardingSelection.Choose(
-                queue, MaximumWeightKg - WeightKg, MaximumSpaceUnits - UsedSpace, Direction,
-                (Upgrades & Upgrade.Priority) != 0);
+                queue, freeWeight, freeSpace, Direction, PrioritizeCouriers);
 
             for (int index = selected.Count - 1; index >= 0; index--)
             {

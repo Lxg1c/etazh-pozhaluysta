@@ -307,6 +307,7 @@ namespace Etazh.Prototype.Tests
                 Assert.That(root.Q<Label>("lift-weight").text, Does.StartWith("500 кг"));
                 Submit(root.Q<Button>("shop-Engine"));
                 Submit(root.Q<Button>("shop-Platform"));
+                Submit(root.Q<Button>("purchase-confirm"));
                 Assert.That(root.Q<Label>("career-tip").text, Does.Contain("2 места"));
                 yield return OpenScene("ElevatorGame");
                 root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
@@ -395,6 +396,7 @@ namespace Etazh.Prototype.Tests
                 Assert.That(root.Q<Label>("career-earned").text, Is.EqualTo($"+{new PaySlip(model).Total} Р."));
                 Submit(root.Q<Button>("career-next"));
                 Submit(root.Q<Button>("shop-Radio"));
+                Submit(root.Q<Button>("purchase-confirm"));
                 string balance = root.Q<Label>("career-money").text;
                 Assert.That(root.Q<Button>("shop-Radio").text, Is.EqualTo("Снять"));
                 yield return OpenScene("ElevatorGame");
@@ -426,6 +428,66 @@ namespace Etazh.Prototype.Tests
                     PlayerPrefs.SetString(key, original);
                 else
                     PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PurchaseRequiresConsentAndSpeedPersistsOnlyInCareer()
+        {
+            const string key = "Etazh.Career.v1";
+            bool existed = PlayerPrefs.HasKey(key);
+            string original = PlayerPrefs.GetString(key);
+            try
+            {
+                PlayerPrefs.SetString(key, "{\"Completed\":2,\"Money\":1000,\"Level\":2}");
+                yield return OpenScene("ElevatorGame");
+                var root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("speed-time").text, Does.StartWith("1,2"));
+                Submit(root.Q<Button>("speed-upgrade"));
+                string before = PlayerPrefs.GetString(key);
+                Submit(root.Q<Button>("shop-Radio"));
+                Assert.That(root.Q<Button>("career-start").enabledInHierarchy, Is.False);
+                Assert.That(root.Q<Label>("purchase-balance").text, Does.Contain("180"));
+                Assert.That(root.Q<Label>("purchase-name").text, Is.EqualTo("Рация"));
+                Submit(root.Q<Button>("purchase-cancel"));
+                Assert.That(root.Q("purchase-dialog"), Is.Null);
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(before));
+                Submit(root.Q<Button>("shop-Radio"));
+                using (var escape = NavigationCancelEvent.GetPooled())
+                {
+                    escape.target = root.Q<Button>("purchase-cancel");
+                    root.Q<Button>("purchase-cancel").SendEvent(escape);
+                }
+                Assert.That(root.Q("purchase-dialog"), Is.Null);
+                Assert.That(PlayerPrefs.GetString(key), Is.EqualTo(before));
+                Submit(root.Q<Button>("shop-Radio"));
+                Submit(root.Q<Button>("purchase-confirm"));
+                Submit(root.Q<Button>("shop-Radio"));
+                Submit(root.Q<Button>("shop-Radio"));
+                Assert.That(root.Q("purchase-dialog"), Is.Null);
+                yield return OpenScene("ElevatorGame");
+                root = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+                Submit(root.Q<Button>("main-menu-career"));
+                Assert.That(root.Q<Label>("speed-time").text, Does.StartWith("1,1"));
+                Assert.That(root.Q<Label>("career-money").text, Is.EqualTo("180 Р."));
+                Submit(root.Q<Button>("career-start"));
+                var controller = Object.FindAnyObjectByType<PrototypeController>();
+                var field = typeof(PrototypeController).GetField("_model", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(((ShiftModel)field.GetValue(controller)).TravelTicks, Is.EqualTo(11));
+                Submit(root.Q<Button>("pause-shift"));
+                Submit(root.Q<Button>("pause-return-to-menu"));
+                Submit(root.Q<Button>("confirm-return-to-menu"));
+                Submit(root.Q<Button>("main-menu-start"));
+                Assert.That(((ShiftModel)field.GetValue(controller)).TravelTicks, Is.EqualTo(12));
+                foreach (string clip in new[] { "Select", "Motor", "Arrival", "Doors", "Buy", "Complete" })
+                    Assert.That(Resources.Load<AudioClip>("Sounds/" + clip).samples, Is.Positive);
+            }
+            finally
+            {
+                if (existed) PlayerPrefs.SetString(key, original);
+                else PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
             }
         }

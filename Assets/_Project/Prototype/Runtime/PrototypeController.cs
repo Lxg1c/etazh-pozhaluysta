@@ -17,6 +17,7 @@ namespace Etazh.Prototype
         private MainMenuView _mainMenu;
         private CareerView _careerView;
         private Career _career;
+        private LiftAudio _audio;
         private ShiftModel _model;
         private bool _active;
         private bool _paused;
@@ -28,6 +29,7 @@ namespace Etazh.Prototype
         private void Start()
         {
             VisualElement root = _document.rootVisualElement;
+            _audio = new LiftAudio(gameObject, root);
             _hudRoot = new VisualElement();
             root.Add(_hudRoot);
             Texture2D menuBackground = _artwork != null ? Resources.Load<Texture2D>("Menu/Lobby") : null;
@@ -42,7 +44,8 @@ namespace Etazh.Prototype
             if (menuBackground != null)
             {
                 _career = CareerSave.Load(out int refund);
-                _careerView = new CareerView(root, menuBackground, _artwork, _career, StartWorkDay, ShowMainMenu, refund);
+                _careerView = new CareerView(root, menuBackground, _artwork, _career, StartWorkDay, ShowMainMenu,
+                    refund, _audio.Purchase);
                 _mainMenu = new MainMenuView(root, menuBackground, StartShift, QuitGame, OpenCareer);
                 ShowMainMenu();
             }
@@ -75,11 +78,24 @@ namespace Etazh.Prototype
             PositionPresentation();
         }
 
-        private void OnEnable() => _keyboard?.Enable();
+        private void OnEnable()
+        {
+            _keyboard?.Enable();
+            if (_active)
+                _audio.UpdateLift(_model, _paused);
+        }
 
-        private void OnDisable() => _keyboard?.Disable();
+        private void OnDisable()
+        {
+            _keyboard?.Disable();
+            _audio?.Stop();
+        }
 
-        private void OnDestroy() => _keyboard?.Dispose();
+        private void OnDestroy()
+        {
+            _keyboard?.Dispose();
+            _audio?.Detach();
+        }
 
         private void BindKeyboard()
         {
@@ -161,6 +177,8 @@ namespace Etazh.Prototype
         {
             if (_active && !_paused && _model.TrySelectFloor(floor, _elapsed / TickDuration))
             {
+                _audio.Select();
+                _audio.UpdateLift(_model, false);
                 Refresh();
                 PositionPresentation();
             }
@@ -172,6 +190,8 @@ namespace Etazh.Prototype
                 return;
 
             _paused = !_paused;
+            _audio.UpdateLift(_model, _paused);
+            _audio.Select();
             _view.SetPaused(_paused);
             if (!_paused)
                 Refresh();
@@ -180,6 +200,7 @@ namespace Etazh.Prototype
         private void AdvanceTick()
         {
             _model.Advance();
+            _audio.OnTick(_model);
             if (_model.Finished)
             {
                 _active = false;

@@ -209,6 +209,7 @@
 .capacity-track { height: 5px; background-color: #294450; margin-bottom: 2px; }
 .capacity-fill { height: 5px; background-color: #87d6c4; }
 .capacity-fill.full { background-color: #ffa777; }
+.capacity-reserve { position: absolute; right: 0; top: 0; bottom: 0; background-color: #e9a1ce; }
 
 .satisfaction { width: 208px; margin-left: 21px; padding-left: 16px; border-left-width: 1px; border-left-color: #2d4957; }
 .satisfaction-heading { flex-direction: row; justify-content: space-between; align-items: center; }

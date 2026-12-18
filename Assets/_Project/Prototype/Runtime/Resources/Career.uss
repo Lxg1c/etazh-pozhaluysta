@@ -20,6 +20,7 @@
     width: 1176px;
     padding: 20px 28px;
 }
+.career-board.menu-frame:disabled { opacity: 1; }
 .career-row, .career-line, .career-body, .shop-item, .letter, .pay-line, .pay-total {
     flex-direction: row;
     align-items: center;
@@ -70,10 +71,9 @@
     border-left-width: 4px;
     border-color: var(--gold);
 }
-.lift-panel .shop-title { color: var(--gold); margin-bottom: 6px; }
-.lift-step { width: 30px; height: 12px; margin-left: 5px; background-color: #10233a; }
-.lift-step.reached { background-color: var(--gold); border-bottom-width: 3px; border-color: #bf7532; }
-.lift-limit { font-size: 19px; -unity-font-style: bold; }
+.lift-panel .shop-title { color: var(--gold); margin-bottom: 5px; font-size: 16px; }
+.lift-panel .speed-line { margin-top: 8px; padding-top: 8px; border-top-width: 1px; border-color: var(--line); }
+.lift-panel .lift-limit { font-size: 18px; -unity-font-style: bold; margin-right: 20px; }
 .lift-panel .career-line .menu-key {
     width: 195px; height: 42px; font-size: 18px; -unity-font-style: bold;
 }
@@ -81,7 +81,7 @@
 .shop-title { font-size: 19px; }
 .slots { font-size: 18px; color: var(--mint); }
 .shop-item {
-    height: 54px;
+    height: 50px;
     background-color: var(--panel);
     border-left-width: 4px;
     border-color: var(--line);
@@ -105,3 +105,16 @@
 .pay-line { height: 41px; border-color: var(--line); border-bottom-width: 1px; }
 .pay-total { margin-top: 23px; }
 .pay-card .workshop-tip { margin-bottom: 22px; }
+.purchase-shade {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    background-color: rgba(3, 10, 28, 0.78);
+    align-items: center;
+    justify-content: center;
+}
+.purchase-card.menu-frame { width: 560px; padding: 32px; }
+.purchase-card .shop-title { color: var(--gold); margin-bottom: 6px; }
+.purchase-card .objective { margin-bottom: 6px; }
+.purchase-card .workshop-tip { margin-top: 6px; margin-bottom: 23px; }
+.purchase-card .career-line .menu-key { font-size: 20px; -unity-font-style: bold; }
+.purchase-card .career-line .menu-key.primary { width: 300px; }

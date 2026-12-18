@@ -143,6 +143,108 @@ namespace Etazh.Prototype.Tests
         }
 
         [Test]
+        public void SpeedIsIndependentAndCannotBeBoughtDuringShift()
+        {
+            var career = new Career(money: 4100);
+            Assert.That(new Career(money: 499).TryImproveSpeed(), Is.False);
+            Assert.That(career.TryImproveSpeed(), Is.True);
+            Assert.That(career.Money, Is.EqualTo(3600));
+            Assert.That(career.BeginShift().TravelTicks, Is.EqualTo(11));
+            Assert.That(career.TryImproveSpeed(), Is.False);
+            career.Abandon();
+            Assert.That(career.TryImproveSpeed(), Is.True);
+            Assert.That(career.TryImproveSpeed(), Is.True);
+            Assert.That(career.NextSpeedPrice, Is.Null);
+            Assert.That(career.TryImproveSpeed(), Is.False);
+            Assert.That(career.Money, Is.Zero);
+            Assert.That(career.Level, Is.EqualTo(1));
+            Assert.That(career.UsedSlots, Is.Zero);
+            Assert.That(career.BeginShift().TravelTicks, Is.EqualTo(9));
+            Assert.Throws<ArgumentException>(() => new Career(speedLevel: 5));
+        }
+
+        [Test]
+        public void SpeedStacksWithEngineAndSurvivesIntermediateStops()
+        {
+            var calls = new PassengerCall[] { new(0, 1, 2), new(0, 1, 3), new(0, 1, 3), new(0, 1, 3) };
+            var shift = new ShiftModel(calls, Upgrade.Engine, speedLevel: 4);
+            Assert.That(shift.TravelTicks, Is.EqualTo(7));
+            shift.TrySelectFloor(3);
+            while (shift.Tick < 14) shift.Advance();
+            Assert.That(shift.Delivered, Is.EqualTo(1));
+            Assert.That(shift.TravelTicks, Is.EqualTo(9));
+            while (shift.Tick < 29) shift.Advance();
+            Assert.That(shift.Delivered, Is.EqualTo(1));
+            shift.Advance();
+            Assert.That(shift.Delivered, Is.EqualTo(4));
+        }
+
+        [TestCase(3, Upgrade.None)]
+        [TestCase(6, Upgrade.Priority)]
+        public void CourierCanBoardAfterCrowdEvenWithoutAnyoneGoingToLobby(int day, Upgrade modules)
+        {
+            var calls = Enumerable.Repeat(new PassengerCall(0, 1, 4, 100), 4)
+                .Append(new PassengerCall(10, 1, 5, 50, 1, PassengerKind.Courier)).ToArray();
+            var shift = new ShiftModel(calls, modules, day);
+            Assert.That(shift.CourierReservation, Is.True);
+            Assert.That(shift.UsedSpace, Is.EqualTo(3));
+            while (shift.Tick < 10) shift.Advance();
+            Assert.That(shift.RidingTo(5), Is.EqualTo(1));
+            Assert.That(shift.CourierReservation, Is.False);
+            Assert.That(shift.WeightKg, Is.EqualTo(350));
+            Assert.That(shift.WaitingPassengerAt(1, 0).Kind, Is.EqualTo(PassengerKind.Resident));
+            shift.TrySelectFloor(5);
+            while (shift.Tick < 80) shift.Advance();
+            Assert.That(shift.Delivered, Is.EqualTo(4));
+            Assert.That(shift.GoalProgress, Is.EqualTo(day == 3 ? 1 : 4));
+        }
+
+        [Test]
+        public void ReservationStartsTwelveSecondsAheadAndNeverEvictsRiders()
+        {
+            var calls = Enumerable.Repeat(new PassengerCall(0, 1, 2, 100), 4)
+                .Append(new PassengerCall(130, 1, 5, 50, 1, PassengerKind.Courier)).ToArray();
+            var shift = new ShiftModel(calls, day: 3);
+            while (shift.Tick < 9) shift.Advance();
+            Assert.That(shift.CourierReservation, Is.False);
+            Assert.That(shift.OnBoardCount, Is.EqualTo(4));
+            shift.Advance();
+            Assert.That(shift.CourierReservation, Is.True);
+            Assert.That(shift.CanFitCourier, Is.False);
+            Assert.That(shift.OnBoardCount, Is.EqualTo(4));
+            shift.TrySelectFloor(2);
+            while (shift.Tick < 22) shift.Advance();
+            Assert.That(shift.CanFitCourier, Is.True);
+            Assert.That(shift.Delivered, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ReserveProtectsWeightAtOtherFloorsAndExpiresWithCourier()
+        {
+            var calls = new PassengerCall[]
+            {
+                new(0, 2, 4, 150), new(0, 2, 4, 150), new(0, 2, 3, 100),
+                new(10, 1, 5, 50, 1, PassengerKind.Courier)
+            };
+            var shift = new ShiftModel(calls, day: 3);
+            shift.TrySelectFloor(2);
+            while (shift.Tick < 12) shift.Advance();
+            Assert.That(shift.WeightKg, Is.EqualTo(300));
+            Assert.That(shift.CourierReservation, Is.True);
+            shift.TrySelectFloor(1);
+            while (shift.Tick < 31) shift.Advance();
+            Assert.That(shift.RidingTo(5), Is.EqualTo(1));
+            Assert.That(shift.WeightKg, Is.EqualTo(350));
+            var late = new ShiftModel(calls, day: 3);
+            late.TrySelectFloor(2);
+            while (late.Tick < 130) late.Advance();
+            Assert.That(late.CourierReservation, Is.False);
+            Assert.That(late.LeftByStairs, Is.EqualTo(1));
+            Assert.That(late.WeightKg, Is.EqualTo(400));
+            Assert.That(new ShiftModel(calls).CourierReservation, Is.False);
+        }
+
+        [Test]
         public void EngineBoostStopsWhenFourthPassengerGetsOut()
         {
             var calls = new PassengerCall[] { new(0, 1, 2), new(0, 1, 3), new(0, 1, 3), new(0, 1, 3) };

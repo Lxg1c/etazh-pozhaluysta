@@ -14,7 +14,7 @@ namespace Etazh.Prototype
             ("Переезд", "Мебель везут в четыре захода. Соседи тоже ждут доставки. Сможешь освободить кабину к приезду грузчиков?",
                 "Каждый груз на первом этаже занимает три места и весит 100 кг."),
             ("Пять доставок", "Заказала угощение на новоселье. Сегодня в дом приедут пять курьеров. Все торопятся!",
-                "Курьер ждёт на первом 12 секунд. При довольстве от 75% — 17 секунд."),
+                "Сегодня до выполнения поручения курьеры едут в приоритете даже без модуля."),
             ("Новоселье", "Спасибо за помощь с переездом! Весь вечер с четвёртого будут расходиться гости. Жди три компании по три человека.",
                 "Гости едут с четвёртого на первый. Если дождаться всей компании, хватит одной поездки."),
             ("Утренний пик", "Все опаздывают на работу, а последние гости ещё у меня. Внизу уже ждут такси.",
@@ -31,17 +31,20 @@ namespace Etazh.Prototype
         private readonly ElevatorArtwork _art;
         private readonly Action _start;
         private readonly Action _menu;
+        private readonly Action _purchase;
+        private Action _cancelPurchase;
         private readonly Font _pixel;
         private bool _results;
         private int _refund;
 
         public CareerView(VisualElement root, Texture2D lobby, ElevatorArtwork art, Career career,
-            Action start, Action menu, int refund)
+            Action start, Action menu, int refund, Action purchase)
         {
             _career = career;
             _art = art;
             _start = start;
             _menu = menu;
+            _purchase = purchase;
             _refund = refund;
             _pixel = Resources.Load<Font>("Fonts/PressStart2P-Regular");
             _screen = Box(root, "career-screen");
@@ -61,7 +64,9 @@ namespace Etazh.Prototype
             _screen.RegisterCallback<NavigationCancelEvent>(evt =>
             {
                 evt.StopPropagation();
-                if (_results)
+                if (_cancelPurchase != null)
+                    _cancelPurchase();
+                else if (_results)
                     ShowDay();
                 else
                     _menu();
@@ -159,17 +164,21 @@ namespace Etazh.Prototype
             Focus(focus ?? play);
         }
 
+        private static string TimePerFloor(int level, bool engine = false)
+        {
+            int ticks = WorkWeek.TravelTicks(level) - (engine ? WorkWeek.EngineSavingTicks : 0);
+            return $"{ticks / ShiftRules.TicksPerSecond},{ticks % ShiftRules.TicksPerSecond} с";
+        }
+
         private void DrawLift(VisualElement shop)
         {
             int level = _career.Level;
             int? price = _career.NextLevelPrice;
             var panel = Box(shop, "lift-panel");
-            var title = Box(panel, "career-line");
-            Pixel(title, $"ЛИФТ   УР. {level}", "shop-title").name = "lift-level";
-            var steps = Box(title, "career-row");
-            for (int i = 1; i <= WorkWeek.MaxLevel; i++)
-                Box(steps, "lift-step").EnableInClassList("reached", i <= level);
-            var stats = Box(panel, "career-line");
+            var capacity = Box(panel, "career-line");
+            var details = Box(capacity, "lift-details");
+            Pixel(details, $"КАБИНА   УР. {level}", "shop-title").name = "lift-level";
+            var stats = Box(details, "career-row");
             string weight = $"{WorkWeek.WeightLimit(level)} кг";
             string space = $"{WorkWeek.SpaceLimit(level)}";
             if (price.HasValue)
@@ -179,13 +188,39 @@ namespace Etazh.Prototype
             }
             Text(stats, weight, "lift-limit").name = "lift-weight";
             Text(stats, $"Места  {space}", "lift-limit").name = "lift-space";
-            var upgrade = MenuStyle.Key(stats, "lift-upgrade", price.HasValue ? $"Улучшить · {price} р." : "Максимум", () =>
+            UpgradeButton(capacity, "lift-upgrade", price, () =>
             {
                 if (!_career.TryLevelUp())
                     return;
+                _purchase();
                 CareerSave.Store(_career);
-                DrawDay($"Лифт улучшен до уровня {_career.Level}   ·   −{price} р.", null);
-            }, compact: true);
+                DrawDay($"Кабина улучшена до уровня {_career.Level}   ·   −{price} р.", null);
+            });
+
+            var speed = Box(panel, "career-line");
+            speed.AddToClassList("speed-line");
+            var timing = Box(speed, "lift-details");
+            int speedLevel = _career.SpeedLevel;
+            int? speedPrice = _career.NextSpeedPrice;
+            Pixel(timing, $"СКОРОСТЬ   УР. {speedLevel}", "shop-title").name = "speed-level";
+            string duration = TimePerFloor(speedLevel);
+            if (speedPrice.HasValue)
+                duration += $" → {TimePerFloor(speedLevel + 1)}";
+            Text(timing, duration + " на этаж", "lift-limit").name = "speed-time";
+            UpgradeButton(speed, "speed-upgrade", speedPrice, () =>
+            {
+                if (!_career.TryImproveSpeed())
+                    return;
+                _purchase();
+                CareerSave.Store(_career);
+                DrawDay($"Скорость улучшена до уровня {_career.SpeedLevel}   ·   −{speedPrice} р.", null);
+            });
+        }
+
+        private void UpgradeButton(VisualElement row, string name, int? price, Action action)
+        {
+            var upgrade = MenuStyle.Key(row, name, price.HasValue ? $"Улучшить · {price} р." : "Максимум",
+                action, compact: true);
             upgrade.SetEnabled(price.HasValue && _career.Money >= price.Value);
         }
 
@@ -193,10 +228,10 @@ namespace Etazh.Prototype
         {
             (string title, string effect) = item switch
             {
-                Upgrade.Engine => ("Двигатель", $"От {WorkWeek.EnginePassengers} пассажиров — 1 с на этаж вместо 1,2"),
+                Upgrade.Engine => ("Двигатель", $"От {WorkWeek.EnginePassengers} пассажиров · {TimePerFloor(_career.SpeedLevel, true)} на этаж"),
                 Upgrade.Doors => ("Быстрые двери", "Остановка  0,7 → 0,6 с"),
                 Upgrade.Platform => ("Складная платформа", $"Груз занимает {WorkWeek.PlatformSpace} места вместо 3"),
-                Upgrade.Priority => ("Приоритет курьеров", "Курьеры садятся первыми"),
+                Upgrade.Priority => ("Приоритет курьеров", "Во все дни лифт оставляет место и 50 кг"),
                 _ => ("Рация", $"Сигнал о событии за {WorkWeek.NoticeSeconds} с")
             };
             bool owned = (_career.Owned & item) != 0;
@@ -208,16 +243,61 @@ namespace Etazh.Prototype
             Text(info, title, "item-title");
             Text(info, effect, "item-effect");
             string label = installed ? "Снять" : owned ? "Установить" : $"{price} р.";
-            var button = ActionButton(row, label, $"shop-{item}", () =>
+            void Apply()
             {
                 if (!_career.TryToggle(item))
                     return;
+                if (!owned)
+                    _purchase();
                 CareerSave.Store(_career);
                 string result = installed ? "Снято" : owned ? "Установлено" : $"Установлено   −{price} р.";
                 DrawDay($"{title}   ·   {result}", item);
+            }
+            Button button = null;
+            button = ActionButton(row, label, $"shop-{item}", () =>
+            {
+                if (owned)
+                    Apply();
+                else
+                    ConfirmPurchase(button, title, effect, price, Apply);
             });
             button.SetEnabled(installed || (_career.UsedSlots < WorkWeek.Slots && (owned || _career.Money >= price)));
             return button;
+        }
+
+        private void ConfirmPurchase(Button source, string title, string effect, int price, Action buy)
+        {
+            if (_cancelPurchase != null)
+                return;
+            VisualElement board = _canvas.Q(className: "career-board");
+            board.SetEnabled(false);
+            var shade = Box(_canvas, "purchase-shade");
+            shade.name = "purchase-dialog";
+            var card = Box(shade, "purchase-card");
+            MenuStyle.Frame(card);
+            Pixel(card, "КУПИТЬ МОДУЛЬ?", "shop-title");
+            var item = Box(card, "assignment");
+            Text(item, title, "objective").name = "purchase-name";
+            Text(item, effect, "item-effect");
+            Text(card, $"После покупки останется  {_career.Money - price} р.", "brief-tip").name = "purchase-balance";
+            Text(card, $"Модуль займёт слот {_career.UsedSlots + 1} из {WorkWeek.Slots}. Замена бесплатна.", "workshop-tip");
+            var actions = Box(card, "career-line");
+            void Close(bool confirmed)
+            {
+                if (shade.parent == null)
+                    return;
+                _cancelPurchase = null;
+                shade.RemoveFromHierarchy();
+                board.SetEnabled(true);
+                if (confirmed)
+                    buy();
+                else
+                    source.Focus();
+            }
+            _cancelPurchase = () => Close(false);
+            var cancel = MenuStyle.Key(actions, "purchase-cancel", "Отмена", _cancelPurchase, compact: true);
+            MenuStyle.Key(actions, "purchase-confirm", $"Купить за {price} р.", () => Close(true), true, true);
+            cancel.Focus();
         }
 
         public void ShowResults(ShiftModel shift, PaySlip pay)
